@@ -1,10 +1,10 @@
-# RobuxCraft
+# Robucraft
 
 A low-poly game universe that runs in the browser. Walk through a hub island, step into a portal, and you're in a story quest, a kart race, a highway ride, a temple raid, an obstacle course, or a world you made yourself with an AI builder.
 
-**Play: https://rishi-g.github.io/RobuxCraft/**
+**Play: https://rishi-g.github.io/Robucraft/**
 
-![RobuxCraft](assets/cover.jpg)
+![Robucraft](assets/cover.jpg)
 
 | Story: Rudra and the Broken Sun | Turbo Circuit |
 | --- | --- |
@@ -70,7 +70,7 @@ src/ai       agent (language to actions) and structures (actions to blocks)
 - Single player for now. The characters walking around the hub are bots.
 - Progress and worlds are saved in your browser. Use **Share world** to keep a copy or move to another device.
 
-RobuxCraft is an independent project. It is not affiliated with, endorsed by or connected to Roblox Corporation, Mojang or Microsoft. All characters, art, music and code are original. Fonts: Lilita One and Nunito (SIL Open Font License).
+Robucraft is an independent project. It is not affiliated with, endorsed by or connected to Roblox Corporation, Mojang or Microsoft. All characters, art, music and code are original. Fonts: Lilita One and Nunito (SIL Open Font License).
 
 ## License
 

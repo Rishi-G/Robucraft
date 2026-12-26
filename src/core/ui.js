@@ -13,7 +13,7 @@ export const ui = {
   count(t) { this.banner(t, '', 800); },
   hint(t) { const e = $('hint'); if (e.textContent !== (t || '')) e.textContent = t || ''; e.hidden = !t; },
   float(v, cam, text, cls = '') { const p = v.clone().project(cam); if (p.z > 1 || Math.abs(p.x) > 1) return; const e = h('div', { className: 'dmg ' + cls, textContent: text }); e.style.left = (p.x + 1) * 50 + '%'; e.style.top = (1 - p.y) * 50 + '%'; $('floats').append(e); setTimeout(() => e.remove(), 700); },
-  async fade(on, title) { const f = $('fade'); if (on) { $('fadetitle').textContent = title || 'RobuxCraft'; f.classList.add('on'); await wait(this.fast ? 0 : 320); } else { await wait(this.fast ? 0 : 120); f.classList.remove('on'); } },
+  async fade(on, title) { const f = $('fade'); if (on) { $('fadetitle').textContent = title || 'Robucraft'; f.classList.add('on'); await wait(this.fast ? 0 : 320); } else { await wait(this.fast ? 0 : 120); f.classList.remove('on'); } },
   reset() { document.body.classList.remove('titled'); this.hud({ hp: null, rage: null, left: '', right: '', center: '' }); this.boss('', null); this.hint(''); $('toasts').replaceChildren(); $('extra').replaceChildren(); $('banner').classList.remove('go'); this.onPause = null; },
   closeAll() { this.modal?.remove(); this.modal = null; this.skip = null; $('dialog').hidden = true; this.dlg = 0; },
   // Story conversation. Tap, click, Space or Enter moves it on.

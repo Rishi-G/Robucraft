@@ -59,7 +59,7 @@ function wardrobe() {
 }
 function settings() {
   ui.panel('Settings', [h('div', {}, 'Graphics', seg({ auto: 'Auto', low: 'Low', medium: 'Medium', high: 'High' }, save.quality, v => { save.quality = v; setQuality(); persist(); })), h('div', { className: 'two' }, h('div', {}, 'Sound', seg({ 1: 'On', 0: 'Off' }, +save.sound, v => { save.sound = v === '1'; if (!save.sound) engine(null); persist(); })), h('div', {}, 'Music', seg({ 1: 'On', 0: 'Off' }, +save.music, v => { save.music = v === '1'; persist(); }))), h('label', {}, 'Look speed', h('input', { type: 'range', min: .4, max: 2, step: .1, value: save.sens, oninput: e => { save.sens = +e.target.value; persist(); } })),
-    small('Keyboard: WASD move, Space jump, Shift dodge, J strike, K heavy, Q throw, R rage, F fly, C camera, Enter chat, P or Esc menu. Gamepads work too.'), small('RobuxCraft is an independent fan-made project. It is not affiliated with, endorsed by or connected to Roblox Corporation, Mojang or Microsoft.')]);
+    small('Keyboard: WASD move, Space jump, Shift dodge, J strike, K heavy, Q throw, R rage, F fly, C camera, Enter chat, P or Esc menu. Gamepads work too.'), small('Robucraft is an independent fan-made project. It is not affiliated with, endorsed by or connected to Roblox Corporation, Mojang or Microsoft.')]);
 }
 ui.pause = () => {
   if (ui.modal || !G.mode) return; if (G.mode.title) return; G.paused = true; engine(null); const extra = ui.onPause?.() || [], n = G.mode.name, dlg = document.getElementById('dialog'); if (!dlg.hidden) { G.paused = false; return; }
@@ -70,11 +70,11 @@ document.getElementById('pausebtn').onclick = e => { e.currentTarget.blur(); sfx
 document.addEventListener('visibilitychange', () => { if (document.hidden) { persist(); if (G.mode && !['hub', 'create'].includes(G.mode.name) && !ui.modal) ui.pause(); } });
 
 function title() {
-  const t = h('div', { id: 'title' }, h('h1', { textContent: 'RobuxCraft' }), h('p', { textContent: 'One blocky universe. Fight, race, climb, build.' }), h('div', { className: 'row' }, h('button', { className: 'btn go', textContent: 'Play', onclick: () => { t.remove(); document.body.classList.remove('titled'); music('hub'); sfx('win'); G.mode.start?.(); if (!save.seenHub) { save.seenHub = true; persist(); } } }), h('button', { className: 'btn', textContent: 'All games', onclick: () => { sfx('click'); games(); } }), h('button', { className: 'btn teal', textContent: 'Create world', onclick: () => { sfx('click'); createPanel(); } }))); document.getElementById('extra').append(t); document.body.classList.add('titled');
+  const t = h('div', { id: 'title' }, h('h1', { textContent: 'Robucraft' }), h('p', { textContent: 'One blocky universe. Fight, race, climb, build.' }), h('div', { className: 'row' }, h('button', { className: 'btn go', textContent: 'Play', onclick: () => { t.remove(); document.body.classList.remove('titled'); music('hub'); sfx('win'); G.mode.start?.(); if (!save.seenHub) { save.seenHub = true; persist(); } } }), h('button', { className: 'btn', textContent: 'All games', onclick: () => { sfx('click'); games(); } }), h('button', { className: 'btn teal', textContent: 'Create world', onclick: () => { sfx('click'); createPanel(); } }))); document.getElementById('extra').append(t); document.body.classList.add('titled');
 }
 async function boot() {
   if (input.touch) document.body.classList.add('touch');
-  try { initEngine(); } catch (e) { console.error(e); document.getElementById('fadetitle').textContent = 'RobuxCraft'; document.querySelector('#fade span').textContent = 'This device or browser has WebGL turned off, so the 3D game can\'t start.'; return; }
+  try { initEngine(); } catch (e) { console.error(e); document.getElementById('fadetitle').textContent = 'Robucraft'; document.querySelector('#fade span').textContent = 'This device or browser has WebGL turned off, so the 3D game can\'t start.'; return; }
   const m = location.hash.match(/^#w=(.+)/s); if (m) { try { const s = await fromCode(m[1]); history.replaceState(null, '', location.pathname + location.search); await go('create', { spec: s, title: s.name }); return; } catch { history.replaceState(null, '', location.pathname + location.search); setTimeout(() => ui.toast('That world link is incomplete, so here is the hub.'), 900); } }
   await go('hub', { title: true }); if (G.mode?.title) title();
 }
