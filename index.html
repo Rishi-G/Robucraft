@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RobuxCraft</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="description" content="A low-poly browser game: fight through a mythic story, race, ride, raid temples, and build worlds with an AI builder.">
+<meta name="theme-color" content="#171336">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta property="og:title" content="RobuxCraft">
+<meta property="og:description" content="One blocky universe, many games. Play it in the browser, or ask the AI builder to make you a world.">
+<meta property="og:image" content="https://rishi-g.github.io/RobuxCraft/assets/cover.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/icon.svg">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.min.js"}}</script>
+</head>
+<body>
+<canvas id="game" aria-label="RobuxCraft game view"></canvas>
+<div id="hud">
+  <div id="h-tl"><div class="bar hp" id="h-hp" hidden><i></i></div><div class="bar rage" id="h-rage" hidden><i></i></div><div class="chip" id="h-left" hidden></div></div>
+  <div id="h-tr"><div class="chip" id="h-right" hidden></div><button id="pausebtn" aria-label="Menu"><i></i><i></i><i></i></button></div>
+  <div id="boss" hidden><span id="bossname"></span><div><i></i></div></div>
+  <div id="h-center" hidden></div>
+  <div id="hint" hidden></div>
+  <div id="extra"></div>
+</div>
+<div id="floats"></div><div id="banner"></div><div id="toasts" role="status"></div>
+<div id="stick"><i></i></div><div id="buttons"></div>
+<div id="dialog" hidden><b id="dwho"></b><p id="dtext"></p><span>Tap to continue</span></div>
+<div id="fade" class="on"><b id="fadetitle">RobuxCraft</b><span>Stacking blocks</span></div>
+<noscript>RobuxCraft needs JavaScript.</noscript>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
