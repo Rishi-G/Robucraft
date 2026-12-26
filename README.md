@@ -28,7 +28,7 @@ Bits earned in any game unlock outfits in the wardrobe.
 
 Bit works in two ways:
 
-1. **Built in, no key.** It understands requests in English, Hindi and Hinglish, such as `Build a big castle and 3 houses` or `एक मंदिर और फव्वारा बनाओ`. It knows 26 structures plus sky, weather, gravity, animals and coins.
+1. **Built in, no key.** It understands requests in English, Hindi and Hinglish, such as `Build a big castle and 3 houses` or `एक मंदिर और फव्वारा बनाओ`. It knows 29 structures plus sky, weather, gravity, animals and coins.
 2. **With an AI model.** Tap **Model** in the chat and use your own Claude, Gemini, OpenAI or OpenRouter key. The model can then design anything from boxes, spheres, cylinders and lines. The key stays in the open tab's memory, goes only to the provider you picked, and is never saved or put in share links.
 
 Every answer from a model is checked and size-limited before it can touch the world.
