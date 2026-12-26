@@ -14,8 +14,11 @@ const FX = {
   heavy: () => { hiss(.35, .7, 320); tone(90, .35, 'sine', .6, 34); }, hurt: () => tone(210, .22, 'sawtooth', .2, 80), coin: () => { tone(880, .07, 'square', .1); tone(1320, .16, 'square', .1, 1320, master, ac.currentTime + .07); },
   place: () => tone(420, .07, 'triangle', .3, 300), break: () => hiss(.13, .4, 1300), click: () => tone(620, .05, 'triangle', .2, 760), zap: () => tone(1200, .22, 'sawtooth', .1, 200), roll: () => hiss(.22, .2, 700),
   boost: () => { hiss(.5, .3, 2400, 'bandpass'); tone(160, .5, 'sawtooth', .13, 620); }, win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .3, 'square', .12, f, master, ac.currentTime + i * .12)), lose: () => [392, 330, 262].forEach((f, i) => tone(f, .34, 'triangle', .22, f, master, ac.currentTime + i * .18)),
-  crash: () => { hiss(.4, .7, 600); tone(120, .3, 'square', .2, 40); }, gate: () => { tone(110, .9, 'sine', .4, 330); hiss(.8, .25, 500); }, tick: () => tone(900, .05, 'square', .08), roar: () => { tone(95, 1, 'sawtooth', .32, 42); hiss(.9, .35, 260); },
+  crash: () => { hiss(.4, .7, 600); tone(120, .3, 'square', .2, 40); }, gate: () => { tone(110, .9, 'sine', .4, 330); hiss(.8, .25, 500); }, whirl: () => { hiss(.26, .28, 2600, 'bandpass'); tone(300, .25, 'triangle', .16, 780); }, hover: () => tone(240, .7, 'sawtooth', .07, 520), boing: () => tone(190, .32, 'sine', .5, 760), pop: () => { tone(900, .08, 'square', .16, 200); hiss(.06, .3, 3000, 'highpass'); }, crate: () => { hiss(.16, .5, 1500); tone(320, .1, 'square', .14, 120); }, bell: () => { tone(1046, .7, 'sine', .28, 1040); tone(1568, .5, 'sine', .14, 1560); }, drum: () => { tone(160, .28, 'sine', .7, 60); hiss(.05, .3, 1200); }, save: () => [659, 880, 1175, 1568].forEach((f, i) => tone(f, .22, 'triangle', .22, f, master, ac.currentTime + i * .08)),
+  tick: () => tone(900, .05, 'square', .08), roar: () => { tone(95, 1, 'sawtooth', .32, 42); hiss(.9, .35, 260); },
 };
+// Notes that climb as you chain pickups, and the musical floor in the hub
+const PENTA = [0, 2, 4, 7, 9]; export const note = (i, vol = .16, type = 'triangle') => { if (ac && save.sound && ac.state === 'running') tone(523 * 2 ** ((PENTA[i % 5] + 12 * Math.floor(i / 5)) / 12), .3, type, vol); };
 export const sfx = n => { if (ac && save.sound && ac.state === 'running') FX[n]?.(); };
 // Engine hum for the vehicles
 let eng; export function engine(speed) { if (!ac) return; if (speed == null || !save.sound) { if (eng) { eng.g.gain.value = 0; eng.o.stop(); eng = null; } return; } if (!eng) { const o = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter(); o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 500; g.gain.value = .05; o.connect(f).connect(g).connect(master); o.start(); eng = { o, g, f }; } eng.o.frequency.value = 45 + speed * 2.6; eng.f.frequency.value = 300 + speed * 16; }
@@ -27,6 +30,11 @@ const SONGS = {
   boss: { bpm: 142, root: 50, sc: 'epic', lead: '0.0.1.4.5.4.1.0.', bass: '0.0.0.0.1.1.4.4.', drum: 'k.k.s.k.k.k.s.ss', drone: 1 },
   race: { bpm: 150, root: 52, sc: 'minor', lead: '0.2.3.4.3.2.4.0.', bass: '0.0.0.0.2.2.3.3.', drum: 'k.h.s.h.k.k.s.h.' },
   temple: { bpm: 96, root: 53, sc: 'minor', lead: '0..2..3...4.2...', bass: '0.....0...3.....', drum: 'k..h..k.h.s..h..' },
+  coast: { bpm: 124, root: 60, sc: 'major', lead: '0.2.4.3.2.4.5.4.', bass: '0..0..0.3..3..2.', drum: 'k.hhs.h.k.hhs.hs' },
+  bazaar: { bpm: 116, root: 57, sc: 'epic', lead: '0.1.2.4.3.2.1.0.', bass: '0..0..4.0..0..3.', drum: 'k.ks.kk.k.ks.kss', drone: 1 },
+  dino: { bpm: 152, root: 50, sc: 'minor', lead: '0.0.3.2.4.3.2.0.', bass: '0.0.0.0.3.3.2.2.', drum: 'k.k.s.k.k.k.s.ss' },
+  orbit: { bpm: 128, root: 54, sc: 'minor', lead: '0.4.2.4.3.4.2.5.', bass: '0.0.3.3.0.0.2.2.', drum: 'k.h.k.hsk.h.k.hs' },
+  carnival: { bpm: 132, root: 62, sc: 'major', lead: '4.3.2.0.2.3.4.4.', bass: '0...3...0...2...', drum: 'k.hhs.hhk.hhs.hh' },
   build: { bpm: 80, root: 60, sc: 'major', lead: '0...3...2...4...', bass: '0.......3.......', drum: '................' },
 };
 export function music(name) {

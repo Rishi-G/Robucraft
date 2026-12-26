@@ -1,19 +1,14 @@
 // Blocky characters. Every limb is one merged mesh with vertex colours, animated in code.
 import * as THREE from 'three';
+import { pushBox, toyify } from './toy.js';
 const c = new THREE.Color();
-export function boxes(list) { // [w,h,d, x,y,z, colour]
-  const p = [], n = [], k = [], ix = [];
-  for (const [w, h, d, x, y, z, hex] of list) {
-    const g = new THREE.BoxGeometry(w, h, d), b = p.length / 3; c.setHex(hex);
-    const P = g.attributes.position, M = g.attributes.normal;
-    for (let i = 0; i < P.count; i++) { p.push(P.getX(i) + x, P.getY(i) + y, P.getZ(i) + z); n.push(M.getX(i), M.getY(i), M.getZ(i)); k.push(c.r, c.g, c.b); }
-    for (const i of g.index.array) ix.push(i + b); g.dispose();
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(k, 3)); g.setIndex(ix); return g;
+export function boxes(list, round = true) { // [w,h,d, x,y,z, colour]
+  const o = { p: [], n: [], k: [], ix: [] }; for (const [w, h, d, x, y, z, hex] of list) pushBox(o, w, h, d, x, y, z, c.setHex(hex), round);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(o.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(o.k, 3)); g.setIndex(o.ix); return g;
 }
-export const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+export const mat = toyify(new THREE.MeshLambertMaterial({ vertexColors: true }));
 export const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
-export const prop = (list, glow) => new THREE.Mesh(boxes(list), glow ? glowMat : mat);
+export const prop = (list, glow) => { const m = new THREE.Mesh(boxes(list), glow ? glowMat : mat); m.castShadow = m.receiveShadow = !glow; return m; };
 
 const blobGeo = new THREE.CircleGeometry(.5, 12).rotateX(-Math.PI / 2), blobMat = new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: .28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
 export const blob = s => { const m = new THREE.Mesh(blobGeo, blobMat); m.scale.setScalar(s); m.renderOrder = 1; return m; };
@@ -36,15 +31,15 @@ export class Avatar {
   constructor(look = LOOKS.rookie, scale = 1) {
     const L = typeof look === 'string' ? LOOKS[look] : look, S = L.skin; this.look = L;
     this.group = new THREE.Group(); this.body = new THREE.Group(); this.group.add(this.body); this.group.scale.setScalar(scale);
-    this.mat = mat.clone(); this.t = Math.random() * 9; this.phase = 0; this.act = null; this.flash = 0; this.parts = {};
+    this.mat = toyify(mat.clone()); this.sq = 1; this.sv = 0; this.t = Math.random() * 9; this.phase = 0; this.act = null; this.flash = 0; this.parts = {};
     const torso = [[.66, .68, .36, 0, 1.1, 0, L.shirt], [.6, .12, .34, 0, .74, 0, L.belt || L.pants]];
     if (L.sash) torso.push([.2, .76, .4, -.1, 1.1, 0, L.sash], [.7, .14, .4, 0, .8, 0, L.sash]);
     if (L.strap) torso.push([.1, .7, .39, .14, 1.1, 0, L.strap], [.4, .44, .2, 0, 1.12, -.27, L.strap]);
     if (L.spikes) for (let i = 0; i < 3; i++) torso.push([.12, .16, .16, 0, .9 + i * .24, -.24, L.spikes]);
     if (L.belt) torso.push([.18, .16, .4, 0, .78, 0, 0xfff3dc]);
     this.add('torso', torso, 0, 0, 0);
-    const eye = L.eye || 0x1a1620, head = [[.54, .52, .5, 0, .27, 0, S], [.09, .13, .02, -.12, .28, .255, eye], [.09, .13, .02, .12, .28, .255, eye]];
-    if (!L.eye) head.push([.035, .045, .02, -.1, .31, .262, 0xffffff], [.035, .045, .02, .14, .31, .262, 0xffffff], [.16, .03, .02, 0, .12, .255, 0x5b2f22]);
+    const eye = L.eye || 0x1a1620, head = [[.54, .52, .5, 0, .27, 0, S], [.11, .17, .03, -.125, .27, .25, eye], [.11, .17, .03, .125, .27, .25, eye]];
+    if (!L.eye) head.push([.045, .06, .02, -.1, .315, .262, 0xffffff], [.045, .06, .02, .15, .315, .262, 0xffffff], [.16, .03, .02, 0, .12, .255, 0x5b2f22]);
     if (L.hair && !L.hat) head.push([.58, .14, .54, 0, .53, 0, L.hair], [.58, .36, .12, 0, .38, -.24, L.hair]);
     if (L.beard) head.push([.56, .16, .1, 0, .06, .24, L.hair], [.3, .12, .08, 0, -.05, .25, L.hair], [.14, .04, .03, -.12, .39, .26, L.hair], [.14, .04, .03, .12, .39, .26, L.hair]);
     if (L.topknot) head.push([.2, .2, .2, 0, .68, -.08, L.hair], [.22, .05, .22, 0, .6, -.08, L.band]);
@@ -60,20 +55,23 @@ export class Avatar {
     this.add('armL', arm, .45, 1.38, 0); this.add('armR', arm, -.45, 1.38, 0);
     const leg = [[.28, .56, .3, 0, -.28, 0, L.pants], [.29, .17, .36, 0, -.62, .03, L.band ? 0x6b3f22 : 0x3a3140]];
     this.add('legL', leg, .17, .7, 0); this.add('legR', leg, -.17, .7, 0);
+    const P = this.parts; P.head.scale.setScalar(1.36); P.head.position.y = 1.04; P.torso.scale.set(.95, .82, 1.08); P.torso.position.y = -.13; for (const l of [P.legL, P.legR]) { l.scale.set(1.1, .68, 1.12); l.position.y = .48; } for (const l of [P.armL, P.armR]) { l.scale.set(1.08, .84, 1.08); l.position.y = 1.0; }
     this.hand = new THREE.Group(); this.hand.position.set(0, -.6, .08); this.parts.armR.add(this.hand);
     this.shadow = blob(1.1); this.shadow.position.y = .03; this.group.add(this.shadow);
   }
-  add(n, l, x, y, z) { const m = new THREE.Mesh(boxes(l), this.mat); m.position.set(x, y, z); this.parts[n] = m; this.body.add(m); }
+  add(n, l, x, y, z) { const m = new THREE.Mesh(boxes(l), this.mat); m.castShadow = true; m.position.set(x, y, z); this.parts[n] = m; this.body.add(m); }
   hold(mesh) { this.hand.clear(); if (mesh) this.hand.add(mesh); }
   play(name, dur = .4) { this.act = { name, t: 0, dur }; }
   update(dt, s = {}) {
     const { armL, armR, legL, legR, head, torso } = this.parts, v = s.speed || 0, B = this.body; this.t += dt; this.phase += dt * Math.min(v, 14) * 1.55;
     const a = Math.min(v / 6, 1), sw = Math.sin(this.phase) * .95 * a, br = Math.sin(this.t * 2.2) * .03;
     legL.rotation.set(sw, 0, 0); legR.rotation.set(-sw, 0, 0); armL.rotation.set(-sw * .9, 0, .08 + br); armR.rotation.set(sw * .9, 0, -.08 - br);
-    head.rotation.set(br, 0, 0); torso.rotation.set(0, 0, 0); B.rotation.set(a * .1, 0, 0); B.position.set(0, Math.abs(Math.cos(this.phase)) * .07 * a, 0);
+    this.sv += (1 - this.sq) * 260 * dt - this.sv * 15 * dt; this.sq = Math.max(.5, Math.min(1.5, this.sq + this.sv * dt)); B.scale.set(1 / Math.sqrt(this.sq), this.sq, 1 / Math.sqrt(this.sq));
+    head.rotation.set(br, 0, Math.sin(this.phase) * .05 * a); torso.rotation.set(0, 0, 0); B.rotation.set(a * .1, 0, 0); B.position.set(0, Math.abs(Math.cos(this.phase)) * .07 * a, 0);
     if (s.ride) { legL.rotation.set(-1.35, 0, .25); legR.rotation.set(-1.35, 0, -.25); armL.rotation.x = armR.rotation.x = -1.15; B.rotation.x = s.lean || .15; }
     else if (s.climb) { const q = Math.sin(this.t * 9) * .5; armL.rotation.x = -2.5 + q; armR.rotation.x = -2.5 - q; legL.rotation.x = -.5 - q; legR.rotation.x = -.5 + q; }
     else if (s.fly) { B.rotation.x = .25; legL.rotation.x = .3 + br; legR.rotation.x = .15 - br; armL.rotation.z = .5; armR.rotation.z = -.5; }
+    else if (s.hover) { const q = Math.sin(this.t * 26) * .12; armL.rotation.set(0, 0, 1.5 + q); armR.rotation.set(0, 0, -1.5 - q); legL.rotation.set(.1, 0, .12); legR.rotation.set(.1, 0, -.12); }
     else if (s.air) { armL.rotation.set(-.6, 0, .9); armR.rotation.set(-.6, 0, -.9); legL.rotation.x = -.6; legR.rotation.x = .4; }
     if (s.wave) { armR.rotation.set(0, 0, -2.6 + Math.sin(this.t * 8) * .3); }
     const A = this.act;
@@ -84,6 +82,7 @@ export class Avatar {
         case 'slash2': armR.rotation.set(L(-1.2, -1.5), 0, L(1.4, -1.4)); B.rotation.y = L(.9, -.6); break;
         case 'spin': armR.rotation.set(-1.5, 0, -1); armL.rotation.set(-1.5, 0, 1); B.rotation.y = -e * Math.PI * 2; break;
         case 'slam': armR.rotation.x = armL.rotation.x = k < .45 ? -3 : L(-6, -.4); B.position.y += Math.sin(Math.min(k * 2, 1) * Math.PI) * .7; B.rotation.x = k < .45 ? -.3 : .4; break;
+        case 'whirl': B.rotation.y = k * Math.PI * 4; armL.rotation.set(0, 0, 1.5); armR.rotation.set(0, 0, -1.5); legL.rotation.z = .25; legR.rotation.z = -.25; break;
         case 'throw': armR.rotation.x = L(-3.2, -.6); B.rotation.y = L(-.8, .3); break;
         case 'wind': armR.rotation.x = armL.rotation.x = -2.8 + Math.sin(this.t * 40) * .06; B.rotation.x = -.2; break;
         case 'cast': armL.rotation.x = armR.rotation.x = -1.6; armL.rotation.z = .3; armR.rotation.z = -.3; break;
@@ -96,6 +95,7 @@ export class Avatar {
     }
     if (this.flash > 0) { this.flash -= dt; this.mat.emissive.setHex(this.flash > 0 ? this.flashColor || 0xffffff : 0).multiplyScalar(.6); }
   }
+  squash(v) { this.sq = v; this.sv = 0; }
   hit(color = 0xffffff, t = .12) { this.flash = t; this.flashColor = color; }
 }
 export const trident = () => { const g = new THREE.Group(); g.add(prop([[.07, 1.7, .07, 0, .1, 0, 0x6b3f22], [.12, .1, .12, 0, .88, 0, 0xffc933], [.56, .08, .08, 0, .98, 0, 0xffc933]])); g.add(prop([[.08, .5, .06, 0, 1.24, 0, 0xc8f6ff], [.07, .38, .06, -.24, 1.18, 0, 0xc8f6ff], [.07, .38, .06, .24, 1.18, 0, 0xc8f6ff]], 1)); g.rotation.x = Math.PI / 2; return g; };

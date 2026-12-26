@@ -1,18 +1,19 @@
 // Voxel world: flat-coloured blocks, baked ambient occlusion, 16x16 chunks.
 // No textures and no shadow maps, so it stays quick on phones and old laptops.
 import * as THREE from 'three';
+import { toyify } from './toy.js';
 
 const D = (name, color, o = {}) => ({ name, color, ...o });
 export const BLOCKS = [
   null,
-  D('Grass', 0x8a6242, { top: 0x74c365 }), D('Dirt', 0x8a6242), D('Stone', 0x8f95a3), D('Sand', 0xf0d9a0),
-  D('Water', 0x3fa7e0, { alpha: 1, liquid: 1 }), D('Log', 0x7a5236), D('Leaves', 0x4fa354), D('Planks', 0xc58f55),
+  D('Grass', 0xa8703f, { top: 0x6fd35a }), D('Dirt', 0xa8703f), D('Stone', 0x8f95a3), D('Sand', 0xffe09a),
+  D('Water', 0x2cc4f0, { alpha: 1, liquid: 1 }), D('Log', 0x7a5236), D('Leaves', 0x3fbf5c), D('Planks', 0xc58f55),
   D('Brick', 0xb9573f), D('Snow', 0xf2f7ff), D('Ice', 0x9fd8f5), D('Lava', 0xff6a1a, { glow: 1, liquid: 1, hurt: 1 }),
   D('Gold', 0xffc933), D('Glass', 0xc6eefc, { alpha: 1 }), D('Dark stone', 0x4d5164), D('Obsidian', 0x2a2438),
   D('Crystal', 0x5df0e0, { glow: 1 }), D('Red', 0xe04848), D('Blue', 0x3f6fe0), D('Yellow', 0xffd84a),
   D('White', 0xfafafa), D('Black', 0x26262e), D('Pink', 0xff8fc0), D('Lamp', 0xffe6a0, { glow: 1 }),
   D('Marble', 0xe4e0d8), D('Path', 0xb9a27c), D('Purple', 0x8d5be0), D('Orange', 0xff9331), D('Green', 0x3dbb5e),
-  D('Vines', 0x2f7d3c, { climb: 1 }), D('Blossom', 0xffb3cf), D('Rune', 0xb77bff, { glow: 1 }),
+  D('Vines', 0x2f7d3c, { climb: 1 }), D('Blossom', 0xff9ccb), D('Rune', 0xb77bff, { glow: 1 }),
 ];
 export const B = {};
 BLOCKS.forEach((b, i) => { if (b) B[b.name.toLowerCase().replace(/ /g, '')] = i; });
@@ -35,16 +36,16 @@ export const fbm = (x, z, s = 0) => noise2(x, z, s) * .6 + noise2(x * 2.1, z * 2
 // dir, corners, and the light each side gets
 const F = [
   { d: [0, 1, 0], s: 1, c: [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]] },
-  { d: [0, -1, 0], s: .55, c: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]] },
-  { d: [1, 0, 0], s: .8, c: [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]] },
-  { d: [-1, 0, 0], s: .8, c: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]] },
-  { d: [0, 0, 1], s: .9, c: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]] },
-  { d: [0, 0, -1], s: .72, c: [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]] },
+  { d: [0, -1, 0], s: .72, c: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]] },
+  { d: [1, 0, 0], s: .92, c: [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]] },
+  { d: [-1, 0, 0], s: .9, c: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]] },
+  { d: [0, 0, 1], s: .96, c: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]] },
+  { d: [0, 0, -1], s: .86, c: [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]] },
 ];
-const AO = [.5, .68, .84, 1], C = 16;
+const AO = [.62, .77, .89, 1], C = 16;
 
 export const voxelMats = {
-  0: new THREE.MeshLambertMaterial({ vertexColors: true }),
+  0: toyify(new THREE.MeshLambertMaterial({ vertexColors: true }), true),
   1: new THREE.MeshBasicMaterial({ vertexColors: true }),
   2: new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: .68, depthWrite: false }),
 };
@@ -109,7 +110,7 @@ export class VoxelWorld {
       if (!o.ix.length) return; const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(o.n, 3));
       geo.setAttribute('color', new THREE.Float32BufferAttribute(o.c, 3)); geo.setIndex(o.ix); geo.computeBoundingSphere();
-      const m = new THREE.Mesh(geo, voxelMats[kind]); m.matrixAutoUpdate = false; this.group.add(m); ms.push(m);
+      const m = new THREE.Mesh(geo, voxelMats[kind]); m.matrixAutoUpdate = false; if (kind === 0) m.castShadow = m.receiveShadow = true; this.group.add(m); ms.push(m);
     });
     this.chunks.set(k, ms);
   }

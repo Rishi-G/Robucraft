@@ -31,6 +31,7 @@ class Bike {
     g.coins = []; if (k > 2 && k % 5 !== 0 && hash(k, 4) > .35) { const l = LANES[Math.floor(hash(k, 5) * 4)]; for (let i = 0; i < 5; i++) { const s = k * SEG + 8 + i * 5, m = prop([[.6, .6, .14, 0, 0, 0, 0xffc933]], 1); m.position.set(X(s) + l, Y(s) + .9, s); g.add(m); g.coins.push({ m, s, l }); } }
     g.add(prop(L)); this.scene.add(g); return g;
   }
+  focus() { return this.b.position; }
   crash() { if (this.inv > 0) return; this.lives--; this.inv = 2.6; this.v = 8; this.combo = 1; sfx('crash'); shake(1); const p = this.b.position; fx.burst(p.x, p.y + 1, p.z, 0xff9a2e, 40, { v: 8, up: 8 }); if (this.lives <= 0) this.end(); else ui.toast(`${this.lives} ${this.lives === 1 ? 'life' : 'lives'} left`); }
   end() { this.over = true; engine(null); const km = this.s / 1000, sc = Math.round(this.score), rec = best('bike', sc), won = Math.round(sc / 60); earn(won); this.v = 0; this.av.play('die', .5); sfx('lose'); setTimeout(() => G.mode === this && ui.panel(rec ? 'New high score!' : 'End of the road', [h('p', { textContent: `Score ${sc}. You rode ${km.toFixed(2)} km and earned ${won} bits.` }), h('p', { className: 'small', textContent: `Best score: ${save.best.bike}` })], [['Ride again', () => { go('bike', { title: 'Highway Rider' }); }, 'go'], ['Hub', () => { go('hub'); }]], { close: false }), 1300); }
   update(dt) {
