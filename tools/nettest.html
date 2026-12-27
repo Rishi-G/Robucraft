@@ -1,0 +1,7 @@
+<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>Robucraft connection test</title>
+<body style="font:18px sans-serif;margin:24px"><h1>Connection test</h1><p>Open this page in two tabs or on two devices. They should find each other within a few seconds.</p><pre id="o">Starting</pre>
+<script type="module">
+import { net } from '../src/core/net.js';
+const o = document.getElementById('o'); let got = 0; net.on('m:ping', () => got++); await net.join('TEST-NETW-RK22'); net.setPlace('test');
+setInterval(() => { net.send({ t: 'ping' }); o.textContent = [`status: ${net.status}`, `relays up: ${net.relays.filter(r => r.up).map(r => new URL(r.url).host).join(', ') || 'none'}`, ...net.list().map(p => `${p.name}: ${p.open ? 'direct' : p.relay ? 'through relay' : '?'}`), `messages received: ${got}`].join('\n'); }, 1000);
+</script></body></html>

@@ -8,6 +8,12 @@ A Roblox-style game universe that runs in the browser. You crash-land in Robucra
 
 ![The cast](assets/shot-cast.jpg)
 
+| Bharat Yatra: Amer, 1600 | Bharat Yatra: Bombay, 1900 |
+| --- | --- |
+| ![Amer](assets/thumb/y1.jpg) | ![Bombay](assets/thumb/y3.jpg) |
+| **Bharat Yatra: Mumbai, 2025** | **Bharat Yatra: Sriharikota, 2026** |
+| ![Mumbai](assets/thumb/y9.jpg) | ![Sriharikota](assets/thumb/y10.jpg) |
+
 | Nitro League: Tiger Run | Nitro League: Elephant Durbar |
 | --- | --- |
 | ![Racing on tigers](assets/thumb/gp1.jpg) | ![Racing on elephants](assets/thumb/gp3.jpg) |
@@ -34,6 +40,8 @@ A Roblox-style game universe that runs in the browser. You crash-land in Robucra
 - **Walls that really break**: walls are made of separate bricks. A hit knocks out the bricks near it with the force and direction of the blow, unsupported bricks above fall, and the pieces tumble, bounce and raise dust.
 - **Dashboard**: every game on one screen, with progress, daily quests, badges, levels and avatars.
 - **Warp Run**: five platform worlds with rails to grind, cannons, walls to smash, combos and four bosses. Smash every crate for the gem, beat the clock for the ribbon, and rescue lost bots. One world is a chase you run toward the screen.
+- **Bharat Yatra**: eleven stops through India, on their own island. It opens with the age of legends, then moves through Amer 1600, Calcutta 1880, Bombay 1900, Delhi 1950, Bangalore 2000, Hyderabad 2005, Delhi 2010, Varanasi 2015, Mumbai 2025 and Sriharikota 2026. Every city has its own streets, people, vehicles and landmark to rebuild, seven or eight tasks (about seven minutes or more), five postcards of real history and a quiz.
+- **Play with friends**: make a room, send the link, and up to eight players share the town, the history levels, the races and the building worlds. Tasks count for everyone, friends take real places on the grid, and blocks appear for everybody at once.
 - **Nitro League**: ten long races, about six minutes each, on karts, monster buggies, hover cars, jet skis, sleds, tigers, elephants, polar bears and raptors. Seven rivals, items to throw, ramps with trick boosts, hurdles, and a track that changes every lap: traffic, falling rocks, nightfall.
 - **Rudra and the Broken Sun**: three chapters of third-person combat with combos, a returning trident, dodge rolls, rage mode, checkpoints and three multi-phase bosses.
 - **Turbo Circuit**: two tracks, five rivals, drifting and boost pads.
@@ -44,6 +52,17 @@ A Roblox-style game universe that runs in the browser. You crash-land in Robucra
 - **Bit, the AI agent**: type what you want and Bit flies over and builds it block by block.
 
 Bits earned in any game unlock avatars.
+
+## Playing together
+
+Open **Play with friends**, tap **Make a room** and send the link. There is no game server:
+
+- Two public MQTT relays (EMQX and HiveMQ) introduce the players. Everything sent through them is encrypted with a key made from the room code.
+- After that, browsers talk directly over WebRTC. If a network blocks this, the encrypted relays carry a slower version of the game.
+- Players connected directly can see each other's IP address, as in any peer-to-peer game. Share room links only with people you know. There is no open text chat, only ready-made phrases and emotes.
+- The Scrap King story, Rudra, the temple, the obby and the bike ride are still one-player. In the town, each player has their own quests and crates.
+
+`tools/nettest.html` checks whether two devices can reach each other.
 
 ## The AI agent
 
@@ -90,15 +109,15 @@ npm test         # agent, structures and physics tests (Node 22.15+)
 - **Physics** runs on [cannon-es](https://github.com/pmndrs/cannon-es) (MIT). Rendering uses [three.js](https://threejs.org) (MIT). Sound and music are synthesised.
 
 ```
-src/core     engine, shapes, textures, terrain, physics, characters, faces, input, audio, UI
+src/core     engine, net, friends, shapes, textures, terrain, physics, characters, faces, input, audio, UI
 src/dash.js  dashboard
-src/worlds   hub, tale (story chapter), relics, kit, warp, story, racing, grandprix, beasts, bike, temple, obby, creator
+src/worlds   hub, tale (story chapter), relics, kit, warp, story, racing, grandprix, beasts, yatra, eras, indiakit, bike, temple, obby, creator
 src/ai       agent (language to actions) and structures (actions to blocks)
 ```
 
 ## Good to know
 
-- Single player for now. The characters in the town are computer-controlled.
+- The first stop of Bharat Yatra retells scenes from the Ramayana and the Mahabharata. The other ten use real dates and places, in simplified toy-sized cities.
 - Progress and worlds are saved in your browser. Use **Share world** to keep a copy or move to another device.
 
 Robucraft is an independent project. It is not affiliated with, endorsed by or connected to Roblox Corporation, Mojang or Microsoft. All characters, art, music and code are original. Fonts: Lilita One and Nunito (SIL Open Font License).

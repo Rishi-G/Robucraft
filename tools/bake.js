@@ -8,9 +8,10 @@ import { beastClay, clothClay, farmClay } from '../src/core/fauna.js';
 import { ANIMALS } from '../src/core/avatar.js';
 import { CHAPTERS } from '../src/worlds/story.js';
 const HERO = new Set(['rookie', 'rudra', 'explorer', 'racer', 'ninja', 'royal', 'robot', 'astronaut', 'dino', 'captain', 'kabaad', 'mira']);
+const ERA = new Set('rishi vanvasi devkanya mahout rajput raniji kisan babu bengali coolie kotwal marathi dabbawala teacher khadi jawan techie student driver modern bangle metroeng priest scientist'.split(' '));
 export async function bake() {
   await M.ready; const parts = [], head = []; let off = 0, tris = [0, 0]; const add = a => { const b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); parts.push(b); off += b.length; if (off % 2) { parts.push(new Uint8Array(1)); off++; } };
-  const jobs = [...Object.entries(LOOKS), ...CHAPTERS.map((c, i) => ['boss' + i, c.boss.look])].map(([n, l]) => { const L = normLook(l); return [lookKey(L), () => sculpt(L, .82), [HERO.has(n) ? 17000 : 11000, 3000]]; }); for (const k of ['tiger', 'elephant', 'bear', 'raptor']) jobs.push(['beast:' + k, () => beastClay(k, .8), [15000]], ['cloth:' + k, () => clothClay(k, .8), [3500]]); for (const k of ANIMALS) jobs.push(['farm:' + k, () => farmClay(k, .8), [5000]]);
+  const jobs = [...Object.entries(LOOKS), ...CHAPTERS.map((c, i) => ['boss' + i, c.boss.look])].map(([n, l]) => { const L = normLook(l); return [lookKey(L), () => sculpt(L, .82), HERO.has(n) ? [17000, 3000] : ERA.has(n) ? [7000, 2200] : [11000, 3000]]; }); for (const k of ['tiger', 'elephant', 'bear', 'raptor', 'horse']) jobs.push(['beast:' + k, () => beastClay(k, .8), [15000]], ['cloth:' + k, () => clothClay(k, .8), [3500]]); for (const k of ANIMALS) jobs.push(['farm:' + k, () => farmClay(k, .8), [5000]]);
   for (const [key, make, lods] of jobs) {
     const C = make(), n = C.p.length / 3, P = new Float32Array(C.p), A = new Float32Array(n * 6), I = new Uint32Array(C.ix), row = { k: key, m: [] }; for (let i = 0; i < n * 3; i++) { A[(i / 3 | 0) * 6 + i % 3] = C.n[i]; A[(i / 3 | 0) * 6 + 3 + i % 3] = C.k[i]; }
     for (const [lod, t] of lods.entries()) {

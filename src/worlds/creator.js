@@ -11,6 +11,7 @@ import { save, persist } from '../core/save.js';
 import { debris } from '../core/debris.js';
 import { guess } from '../core/toy.js';
 import { stat, gain } from '../core/progress.js';
+import { net } from '../core/net.js';
 import { compile, siteLevel } from '../ai/structures.js';
 import { plan, llm, PROVIDERS, IDEAS, hostModel, spacing } from '../ai/agent.js';
 
@@ -42,8 +43,12 @@ export const newSpec = o => clean({ seed: Math.random() * 1e9 | 0, ...o });
 const HOT = [B.grass, B.stone, B.planks, B.brick, B.glass, B.lamp, B.water, B.gold];
 
 class Creator {
+  sync(dt) { if (!this.out.length || (this.st = (this.st || 0) - dt) > 0) return; this.st = .12; const a = this.out.splice(0, 6000); if (net.here().length) for (const p of net.here()) net.send({ t: 'b', a }, p); }
+  apply(a) { const w = this.world, S = w.sx; if (!Array.isArray(a) || a.length > 8000 || a.length % 4) return; this.rx = 1; for (let i = 0; i < a.length; i += 4) { const [x, y, z, id] = [a[i], a[i + 1], a[i + 2], a[i + 3]]; if ([x, y, z, id].every(Number.isInteger) && x >= 0 && x < S && z >= 0 && z < S && y > 0 && y < H && id >= 0 && (id === 0 || BLOCKS[id])) w.set(x, y, z, id); } this.rx = 0; this.dirty = true; }
   async enter({ spec, prompt }) {
     spec ||= newSpec({ name: 'My world' }); this.spec = spec; this.scene = makeScene(spec.sky, spec.size * 1.5); const w = this.world = new VoxelWorld(spec.size, H, spec.size); terrain(w, spec.terrain, spec.seed); this.base = w.data.slice(); if (spec.edits) try { patch(w.data, spec.edits); } catch { ui.toast('Some of this world could not be read.'); } w.buildAll(); this.scene.add(w.group);
+    // Building together: every change goes out in small batches, and changes from friends are applied without echo
+    this.sid = spec.sid ||= Math.random().toString(36).slice(2, 10); this.out = []; const set0 = w.set.bind(w); w.set = (x, y, z, id) => { const r = set0(x, y, z, id); if (r && net.room && !this.rx) this.out.push(x, y, z, id); return r; };
     const c = spec.size >> 1, p = this.pl = new Player(this.scene, w, save.look, c + .5, w.top(c, c) + .5, c + .5); p.first = !input.touch; p.yaw = Math.PI; p.pitch = .2; p.g = 27 * spec.gravity; this.hot = [...HOT]; this.sel = 0; this.mode = 'build'; this.queue = []; this.undo = []; this.sites = []; this.history = []; this.pets = []; this.coins = []; this.got = 0; this.busy = false; this.dirty = false; this.cool = 0;
     this.box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.01, 1.01, 1.01)), new THREE.LineBasicMaterial({ color: 0xffffff })); this.box.visible = false; this.scene.add(this.box);
     this.bit = new Avatar('robot', .55); this.bit.shadow.visible = false; this.scene.add(this.bit.group); this.bit.group.position.set(c + 2, p.pos.y + 3, c + 3); this.bp = this.bit.group.position;
@@ -112,7 +117,7 @@ class Creator {
   }
   menu() { return [['Save world', () => this.store(), 'go'], ['Share world', () => { setTimeout(() => this.share(), 0); }, 'teal'], ['Undo last change', () => this.undoLast()]]; }
   update(dt) {
-    const p = this.pl, w = this.world, cam = G.camera; this.cool -= dt;
+    const p = this.pl, w = this.world, cam = G.camera; this.cool -= dt; this.sync(dt);
     if (input.hit('fly')) { p.fly = !p.fly; if (p.fly) p.body.vel.y = 4; ui.toast(p.fly ? 'Flying. Jump goes up, Down goes down.' : 'Walking'); } if (input.hit('cam')) p.first = !p.first; if (input.hit('mode')) { this.setMode(this.mode === 'build' ? 'break' : 'build'); } if (input.hit('chat')) this.toggle(); if (input.hit('blocks')) { this.palette(); return; }
     if (input.slot != null && input.slot < this.hot.length) { this.sel = input.slot; this.hotbar(); } if (input.wheel) { this.sel = (this.sel + input.wheel + 80) % this.hot.length; this.hotbar(); }
     const v = p.pos, S = w.sx; p.update(dt); v.x = Math.max(.4, Math.min(S - .4, v.x)); v.z = Math.max(.4, Math.min(S - .4, v.z)); if (v.y < -12) { const c = S >> 1; p.tp(c + .5, w.top(c, c) + 1, c + .5); } if (w.at(v.x, v.y + .3, v.z) === B.lava && !p.fly) { p.body.vel.y = 13; p.pop = true; sfx('hurt'); p.av.hit(0xff4438); }

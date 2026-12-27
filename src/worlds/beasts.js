@@ -6,7 +6,7 @@ import { RIG, beastClay, clothClay } from '../core/fauna.js';
 import { kart } from './racing.js';
 const C = { s: 'cyl' }, B = { s: 'ball' }, H = Math.PI / 2;
 const SC = TX.rubber;
-export const BEASTS = { tiger: { seat: [0, 1.36, -.1], gait: 'gallop', stride: 2.1 }, elephant: { seat: [0, 2.42, -.05], gait: 'trot', stride: 2.7, scale: .86 }, bear: { seat: [0, 1.66, -.1], gait: 'gallop', stride: 2.2 }, raptor: { seat: [0, 1.6, -.15], gait: 'run', stride: 1.9 } };
+export const BEASTS = { tiger: { seat: [0, 1.36, -.1], gait: 'gallop', stride: 2.1 }, elephant: { seat: [0, 2.42, -.05], gait: 'trot', stride: 2.7, scale: .86 }, bear: { seat: [0, 1.66, -.1], gait: 'gallop', stride: 2.2 }, horse: { seat: [0, 1.5, -.1], gait: 'gallop', stride: 2.4 }, raptor: { seat: [0, 1.6, -.15], gait: 'run', stride: 1.9 } };
 for (const k in BEASTS) Object.assign(BEASTS[k], RIG[k]);
 const hide = surface(); hide.defines = { ...hide.defines, FIGURE: '' }; const tints = new Map();
 const saddle = (kind, c) => { const k = kind + c; if (!tints.has(k)) { const g = clayFor('cloth:' + kind, () => clothClay(kind, 1.6)).clone(), a = g.attributes.color, q = new THREE.Color(c); for (let i = 0; i < a.count; i++) if (a.getX(i) > .98 && a.getZ(i) > .98) a.setXYZ(i, q.r, q.g, q.b); tints.set(k, g); } return tints.get(k); };

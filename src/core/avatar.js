@@ -149,11 +149,11 @@ export class Avatar {
   hit(color = 0xffffff, t = .12) { this.flash = t; this.flashColor = color; }
 }
 export const trident = () => { const g = new THREE.Group(); g.add(prop([[.07, 1.7, .07, 0, .1, 0, 0x6b3f22], [.12, .1, .12, 0, .88, 0, 0xffc933], [.56, .08, .08, 0, .98, 0, 0xffc933]])); g.add(prop([[.08, .5, .06, 0, 1.24, 0, 0xc8f6ff], [.07, .38, .06, -.24, 1.18, 0, 0xc8f6ff], [.07, .38, .06, .24, 1.18, 0, 0xc8f6ff]], 1)); g.rotation.x = Math.PI / 2; return g; };
-export const ANIMALS = ['sheep', 'cow', 'dog', 'pig', 'chicken', 'fox'];
+export const ANIMALS = ['sheep', 'cow', 'dog', 'pig', 'chicken', 'fox', 'deer'];
 const fur = surface(); fur.defines = { ...fur.defines, FIGURE: '' };
 export class Animal {
   constructor(kind = 'sheep') {
-    if (!ANIMALS.includes(kind)) kind = 'sheep'; const s = kind === 'chicken' ? .5 : kind === 'cow' ? 1.15 : kind === 'fox' || kind === 'dog' ? .7 : .9, bird = kind === 'chicken'; this.group = new THREE.Group(); const b = new THREE.Bone(); this.group.add(b); this.root = b;
+    if (!ANIMALS.includes(kind)) kind = 'sheep'; const s = kind === 'chicken' ? .5 : kind === 'cow' ? 1.15 : kind === 'fox' || kind === 'dog' ? .7 : kind === 'deer' ? 1 : .9, bird = kind === 'chicken'; this.group = new THREE.Group(); const b = new THREE.Bone(); this.group.add(b); this.root = b;
     this.legs = FARM_LEGS.map(([x, z]) => { const l = new THREE.Bone(); l.position.set(bird ? x * .7 : x, .56, bird ? 0 : z); b.add(l); return l; }); const m = new THREE.SkinnedMesh(clayFor('farm:' + kind, () => farmClay(kind, 1.5)), fur); m.castShadow = m.receiveShadow = true; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .8, 0), 1.7); this.group.add(m); this.group.updateMatrixWorld(true); m.bind(new THREE.Skeleton([b, ...this.legs]), new THREE.Matrix4());
     this.group.add(blob(1.2)); this.group.scale.setScalar(s); this.t = 0; this.i = Math.random() * 9;
   }

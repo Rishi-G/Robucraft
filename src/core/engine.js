@@ -80,14 +80,14 @@ export async function go(name, params = {}) {
   try {
     G.mode?.exit?.(); G.mode?.world?.dispose(); G.mode?.scene?.traverse(o => { if (o.isMesh && o.geometry && !o.isInstancedMesh && o !== sky) o.geometry.dispose(); });
     ui.reset(); input.clear(); input.enabled = true; input.wantLock = false; layout([]); G.paused = false; G.stop = 0; G.shake = 0; document.exitPointerLock?.();
-    const m = modes[name](); m.name = name; await m.enter(params); G.mode = m; document.body.dataset.mode = name; m.update(1 / 60);
+    const m = modes[name](); m.name = name; await m.enter(params); G.mode = m; document.body.dataset.mode = name; hooks.placed?.(name, params, m); m.update(1 / 60);
   } catch (e) { console.error(e); busy = false; ui.toast('That world failed to load. Going back to the hub.'); if (name !== 'hub') { await ui.fade(false); return go('hub'); } }
   busy = false; ui.fade(false);
 }
 export function tick(dt) {
   if (!G.mode || busy) return; pollInput(dt);
   if (input.hit('pause') && !ui.modal) ui.pause();
-  if (!G.paused) { let d = dt; if (G.stop > 0) { G.stop -= dt; d = dt * .06; } G.time += d; uni.t.value = G.time; const wp = G.mode.pl?.pos; if (wp) uni.who.value.copy(wp); G.mode.update(d); if (sun.castShadow) { const f = G.mode.focus?.() || G.mode.pl?.pos || G.camera.position; sun.target.position.set(Math.round(f.x), Math.round(f.y), Math.round(f.z)); sun.position.copy(sunDir).multiplyScalar(52).add(sun.target.position); } fx.update(d); debris.update(d, G.mode.world); G.mode.world?.flush(2);
+  if (!G.paused) { let d = dt; if (G.stop > 0) { G.stop -= dt; d = dt * .06; } G.time += d; uni.t.value = G.time; const wp = G.mode.pl?.pos; if (wp) uni.who.value.copy(wp); G.mode.update(d); hooks.tick?.(d); if (sun.castShadow) { const f = G.mode.focus?.() || G.mode.pl?.pos || G.camera.position; sun.target.position.set(Math.round(f.x), Math.round(f.y), Math.round(f.z)); sun.position.copy(sunDir).multiplyScalar(52).add(sun.target.position); } fx.update(d); debris.update(d, G.mode.world); G.mode.world?.flush(2);
     sky.position.copy(G.camera.position); if (G.shake > 0) { G.shake = Math.max(0, G.shake - dt * 2.4); const s = G.shake * .35; G.camera.position.x += (Math.random() - .5) * s; G.camera.position.y += (Math.random() - .5) * s; } voxelMats[1].color.setScalar(1.35 + Math.sin(G.time * 2.5) * .07); }
   endInput();
 }
