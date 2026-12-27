@@ -32,7 +32,7 @@ export function surface(o = {}, kind = 'prop') { // kind: 'prop' (object space) 
       { gT = vX; gB = vZ; gM = 0.; gBump = 1.; vec2 uv = vP.xz; vec4 w = vW; vec3 col = vec3(0.); gD = vec3(0.); float sum = 0.; vec2 st = abs(vN0.x) > abs(vN0.z) ? vec2(vP.z, -vP.y) : vec2(vP.x, -vP.y);
         float brk = textureLod(tA, vec3(uv * .11, 2.), 1.).g * 2. - .9; w = clamp((w - .5) * 2.2 + .5 + (w * (1. - w)) * brk * 6., 0., 1.);
         #define LAY(k, L, U, T) if (w[k] > .02) { vec3 q = vec3((U) * SC[L], float(L)); col += w[k] * texture(tA, q).rgb * 2. * T; vec3 d = texture(tD, q).rgb; d.xy = mix(vec2(.5), d.xy, BM[L]); gD += w[k] * d; sum += w[k]; }
-        LAY(0, 1, uv, vec3(.17,.58,.1)) LAY(1, 4, uv, vec3(.86,.68,.36)) LAY(2, 3, (vN0.y < .75 ? st : uv), vec3(.42,.38,.4)) LAY(3, 13, uv, vec3(.66,.52,.36))
+        LAY(0, 1, uv, vec3(.2,.5,.11)) LAY(1, 4, uv, vec3(.86,.68,.36)) LAY(2, 3, (vN0.y < .75 ? st : uv), vec3(.42,.38,.4)) LAY(3, 13, uv, vec3(.66,.52,.36))
         col /= max(sum, .01); gD /= max(sum, .01); float mac = textureLod(tA, vec3(uv * .017, 9.), 2.).r * 2. - .95; float mc2 = textureLod(tA, vec3(uv * .006 + .3, 2.), 1.).g * 2. - .9; col = mix(col, col * vec3(1.35,1.12,.6), clamp(w.x * mc2 * 1.5, 0., .7)); diffuseColor.rgb = diffuseColor.r * col * (1. + mac * 1.2); }` : `#include <color_fragment>
       { vec3 an = abs(vN0); int L = int(vT + .5); vec3 dx = dFdx(vP), dy = dFdy(vP); vec2 uv, ux, uy;
         if (an.y > max(an.x, an.z)) { uv = vP.xz; ux = dx.xz; uy = dy.xz; gT = vX; gB = vZ; } else if (an.x > an.z) { uv = vec2(vP.z, -vP.y); ux = vec2(dx.z, -dx.y); uy = vec2(dy.z, -dy.y); gT = vZ; gB = -vY; } else { uv = vec2(vP.x, -vP.y); ux = vec2(dx.x, -dx.y); uy = vec2(dy.x, -dy.y); gT = vX; gB = -vY; }
@@ -56,7 +56,7 @@ const memo = new Map(), GOLD = new Set([0xffc933, 0xffc02e, 0xffb01f, 0xffd860, 
 }
 export function pushBox(o, w, h, d, x, y, z, c, tex = 0, round = true) {
   const m = Math.min(w, h, d), b = o.p.length / 3, H = [w / 2, h / 2, d / 2], O = [x, y, z], put = () => { o.k.push(c.r, c.g, c.b); o.t.push(tex); };
-  if (!round || m < .19) { for (let i = 0; i < PP.length; i += 3) { for (let a = 0; a < 3; a++) { o.p.push(O[a] + PP[i + a] * 2 * H[a]); o.n.push(PN[i + a]); } put(); } for (const i of PI_) o.ix.push(i + b); return; }
+  if (!round || m < .23) { for (let i = 0; i < PP.length; i += 3) { for (let a = 0; a < 3; a++) { o.p.push(O[a] + PP[i + a] * 2 * H[a]); o.n.push(PN[i + a]); } put(); } for (const i of PI_) o.ix.push(i + b); return; }
   const r = Math.min(m * (typeof round === 'number' ? round : .27), .5), q = [0, 0, 0], e = [0, 0, 0];
   for (let i = 0; i < TP.length; i += 3) { for (let a = 0; a < 3; a++) { const v = TP[i + a], s = Math.sign(v); q[a] = s * (H[a] - r); e[a] = Math.abs(v) > .4 ? s : 0; } const l = Math.hypot(...e); for (let a = 0; a < 3; a++) { o.p.push(O[a] + q[a] + e[a] / l * r); o.n.push(e[a] / l); } put(); }
   for (const i of TI) o.ix.push(i + b);

@@ -1,19 +1,21 @@
 // Things to play with. Everything here wobbles when brushed and does something when spun into.
 import * as THREE from 'three';
-import { prop } from './avatar.js';
+import { prop, surface } from './avatar.js';
 import { fx, confetti, buzz } from './engine.js';
 import { sfx, note } from './audio.js';
+import { TX } from './toy.js';
+export const ballMesh = (c, r, c2 = 0xfff8ee) => { const g = new THREE.SphereGeometry(r, 20, 14), k = [], a = new THREE.Color(c), b = new THREE.Color(c2), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const q = Math.floor((Math.atan2(P.getX(i), P.getZ(i)) / 6.283 + .5) * 6 + .01) % 2 && Math.abs(P.getY(i)) < r * .93 ? b : a; k.push(q.r, q.g, q.b); } g.setAttribute('color', new THREE.Float32BufferAttribute(k, 3)); g.setAttribute('aT', new THREE.Float32BufferAttribute(new Float32Array(P.count), 1)); const m = new THREE.Mesh(g, ballMat); m.castShadow = m.receiveShadow = true; return m; }; const ballMat = surface({ roughness: .5 });
 const MAKE = {
-  flower: c => prop([[.09, .8, .09, 0, .4, 0, 0x2fae4e], [.34, .1, .16, .16, .3, 0, 0x4bd06a], [.34, .34, .16, 0, .92, 0, 0xffd23f], [.26, .26, .12, .28, .92, 0, c], [.26, .26, .12, -.28, .92, 0, c], [.26, .26, .12, 0, 1.2, 0, c], [.26, .26, .12, 0, .64, 0, c]]),
+  flower: c => { const L = []; for (const [x, z, h, s] of [[0, 0, .85, 1], [.34, .12, .56, .72], [-.26, .24, .46, .62]]) { L.push([.05, h, .05, x, h / 2, z, 0x3f9a44, TX.leaves, 0, { s: 'cyl', n: 5 }], [.34 * s, .05, .15 * s, x + .13 * s, h * .4, z, 0x4bb85a, TX.leaves, 0, { s: 'ball', n: 5, rz: .5 }], [.34 * s, .05, .15 * s, x - .13 * s, h * .28, z, 0x4bb85a, TX.leaves, 0, { s: 'ball', n: 5, rz: -.5 }], [.19 * s, .13 * s, .19 * s, x, h + .04, z + .03, 0xffc02e, TX.plain, 0, { s: 'ball', n: 8 }]); for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283; L.push([.26 * s, .06 * s, .22 * s, x + Math.cos(a) * .19 * s, h + Math.sin(i * 2) * .01, z + Math.sin(a) * .19 * s, i % 2 ? c : new THREE.Color(c).lerp(new THREE.Color(0xffffff), .2).getHex(), TX.plain, 0, { s: 'ball', n: 6, ry: -a, rz: .35 }]); } } return prop(L); },
   grass: c => prop([[.12, .6, .12, 0, .3, 0, c], [.12, .46, .12, .18, .22, .1, c], [.12, .5, .12, -.17, .24, -.06, c], [.12, .4, .12, .04, .2, -.2, c]]),
-  balloon: c => prop([[.04, 1.5, .04, 0, .75, 0, 0xffffff], [.74, .86, .74, 0, 1.9, 0, c], [.16, .14, .16, 0, 1.43, 0, c]]),
-  drum: c => prop([[1.3, .9, 1.3, 0, .45, 0, c], [1.36, .12, 1.36, 0, .18, 0, 0xffd23f], [1.36, .12, 1.36, 0, .76, 0, 0xffd23f], [1.16, .12, 1.16, 0, .92, 0, 0xfff6e0]]),
+  balloon: c => prop([[.03, 1.5, .03, 0, .75, 0, 0xffffff], [.78, .95, .78, 0, 1.92, 0, c, TX.plain, 0, { s: 'ball', b: .8 }], [.16, .14, .16, 0, 1.43, 0, c, TX.plain, 0, { s: 'cone', n: 8 }]]),
+  drum: c => prop([[1.3, .9, 1.3, 0, .45, 0, c, TX.wood, 0, { s: 'cyl', n: 18 }], [1.4, .12, 1.4, 0, .12, 0, 0xffc933, TX.gold, 0, { s: 'cyl', n: 18 }], [1.4, .12, 1.4, 0, .82, 0, 0xffc933, TX.gold, 0, { s: 'cyl', n: 18 }], [1.2, .1, 1.2, 0, .92, 0, 0xfff6e0, TX.scales, 0, { s: 'cyl', n: 18 }], ...Array.from({ length: 12 }, (_, i) => [.04, .72, .04, Math.sin(i * .5236) * .67, .47, Math.cos(i * .5236) * .67, 0xfff6e0, TX.fabric, 0, { rz: i % 2 ? .3 : -.3, ry: i * .5236 }])]),
   jelly: c => prop([[1.9, .8, 1.9, 0, .4, 0, c], [1.4, .24, 1.4, 0, .86, 0, 0xffffff]]),
   bell: c => prop([[.16, 2.6, .16, -.9, 1.3, 0, 0x8a4b2a], [.16, 2.6, .16, .9, 1.3, 0, 0x8a4b2a], [2.1, .18, .24, 0, 2.6, 0, 0x8a4b2a], [.7, .7, .7, 0, 1.95, 0, 0xffc933], [.92, .16, .92, 0, 1.6, 0, 0xffc933], [.2, .24, .2, 0, 1.44, 0, 0xc9601a]]),
   pinata: c => prop([[1, .7, .5, 0, 1.6, 0, c], [.44, .5, .44, .56, 2.05, 0, 0xffd23f], [.2, .5, .2, -.32, 1.1, 0, 0x23c9ff], [.2, .5, .2, .32, 1.1, 0, 0x23c9ff], [1.02, .16, .52, 0, 1.7, 0, 0x4be37a], [.05, 2.2, .05, 0, 3, 0, 0xffffff]]),
   snowman: c => prop([[1.1, 1, 1.1, 0, .5, 0, 0xffffff], [.8, .72, .8, 0, 1.28, 0, 0xffffff], [.12, .12, .1, -.16, 1.4, -.38, 0x26262e], [.12, .12, .1, .16, 1.4, -.38, 0x26262e], [.13, .13, .4, 0, 1.24, -.5, 0xff8a1f], [.84, .16, .84, 0, 1, 0, c], [.6, .4, .6, 0, 1.8, 0, c]]),
   cactus: c => prop([[.6, 1.7, .6, 0, .85, 0, c], [.34, .34, .34, .46, .9, 0, c], [.32, .7, .32, .62, 1.24, 0, c], [.34, .34, .34, -.46, .6, 0, c], [.32, .6, .32, -.62, .9, 0, c], [.3, .24, .3, 0, 1.8, 0, 0xff4f87]]),
-  ball: c => prop([[1.05, 1.05, 1.05, 0, 0, 0, c], [1.12, .56, .56, 0, 0, 0, 0xffffff], [.56, 1.12, .56, 0, 0, 0, 0xffffff], [.56, .56, 1.12, 0, 0, 0, 0xffffff]]),
+  ball: c => ballMesh(c, .54),
 };
 export class Toy {
   constructor(scene, kind, x, y, z, color = 0xff4f87, o = {}) { this.scene = scene; this.kind = kind; this.m = new THREE.Group(); this.in = MAKE[kind](color); this.m.add(this.in); this.m.position.set(x, y, z); if (o.rot) this.in.rotation.y = o.rot; if (kind === 'ball') this.in.position.y = .52; scene.add(this.m); this.c = color; this.a = 0; this.b = 0; this.va = 0; this.vb = 0; this.sq = 1; this.sv = 0; this.y = y; this.r = { flower: .7, grass: .7, balloon: .8, drum: 1.1, jelly: 1.2, bell: 1.3, pinata: 1, snowman: .9, cactus: .8, ball: .8 }[kind]; this.hits = 0; this.vel = new THREE.Vector3(); this.phase = Math.random() * 9; }

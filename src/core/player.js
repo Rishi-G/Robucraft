@@ -16,7 +16,7 @@ export class Player {
     let mx = input.move.x, my = input.move.y; if (!this.canMove) mx = my = 0;
     // With no camera input for a moment, the camera eases round behind the player. Handy with one thumb.
     if (input.touch && !this.rail && input.lookIdle > .7 && !this.first) this.yaw -= mx * dt * 1.5;
-    const s = Math.sin(this.yaw), c = Math.cos(this.yaw), dx = mx * c - my * s, dz = -mx * s - my * c, m = Math.hypot(dx, dz), sp = this.speed * this.slow * (this.fly ? 1.7 : 1), k = 1 - Math.exp(-(b.grounded || this.fly ? 13 * this.slip : 6) * dt);
+    const s = Math.sin(this.yaw), c = Math.cos(this.yaw), dx = mx * c - my * s, dz = -mx * s - my * c, m = Math.hypot(dx, dz); this.want = { x: dx, z: dz }; const sp = this.speed * this.slow * (this.fly ? 1.7 : 1), k = 1 - Math.exp(-(b.grounded || this.fly ? 13 * this.slip : 6) * dt);
     if (this.dash > 0) { this.dash -= dt; b.vel.x = this.dashV.x; b.vel.z = this.dashV.z; } else { b.vel.x += (dx * sp - b.vel.x) * k; b.vel.z += (dz * sp - b.vel.z) * k; }
     if (m > .1 && !this.lockFace) this.face = angle(this.face, Math.atan2(dx, dz), 1 - Math.exp(-14 * dt));
     this.whirl -= dt; this.spinCd -= dt; if (this.spins && input.hit('attack') && this.spinCd <= 0 && this.canMove) { this.whirl = .36; this.spinCd = .5; this.av.play('whirl', .36); sfx('whirl'); }
@@ -36,7 +36,7 @@ export class Player {
     const fall = b.vel.y; b.vel.y = Math.max(b.vel.y, -34); if (!this.mant) b.move(w, dt); if (b.grounded && !b.was && fall < -9) { sfx('land'); this.av.squash(.72); fx.burst(b.pos.x, b.pos.y + .1, b.pos.z, 0xffffff, 6, { v: 2.5, up: 1.2, s: .1, l: .35 }); }
     if (b.grounded && !b.on) this.safe.copy(b.pos); if (this.fly && b.grounded && input.down('down')) this.fly = false;
     const g = this.av.group; g.position.set(b.pos.x, b.pos.y + b.lift, b.pos.z); g.rotation.y = this.face; g.visible = !this.first;
-    this.av.update(dt, { speed: Math.hypot(b.vel.x, b.vel.z), air: !b.grounded && !this.climbing && !this.fly && Math.abs(b.vel.y) > 1.5, climb: this.climbing, carry: this.carry, grind: this.board && b.grounded, tilt: this.boardTilt || 0, fly: this.fly, hover: this.hov });
+    this.av.update(dt, { speed: Math.hypot(b.vel.x, b.vel.z), air: !b.grounded && !this.climbing && !this.fly && Math.abs(b.vel.y) > 1.5, climb: this.climbing, carry: this.carry || (this.pushing -= dt) > 0, grind: this.board && b.grounded, tilt: this.boardTilt || 0, fly: this.fly, hover: this.hov, look: this.look });
     this.av.shadow.visible = b.grounded; this.camera(dt);
   }
   camera(dt) {

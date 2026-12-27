@@ -6,11 +6,13 @@ A Roblox-style game universe that runs in the browser. You crash-land in Robucra
 
 ![Robucraft](assets/cover.jpg)
 
-| Meet the town | Break the wall |
+| The Scrap King arrives | Throw his barrels back |
 | --- | --- |
-| ![Talking to Mayor Mira](assets/shot-talk.jpg) | ![Smashing a brick wall](assets/shot-wall.jpg) |
-| **Ride a hoverboard** | **Pick a game** |
-| ![Hoverboard](assets/shot-board.jpg) | ![Dashboard](assets/shot-dash.jpg) |
+| ![Cutscene with Kabaad](assets/shot-scene.jpg) | ![Boss fight with a giant crab](assets/shot-boss.jpg) |
+| **Dig up treasure** | **Be kind, get a clue** |
+| ![An open treasure chest](assets/shot-treasure.jpg) | ![Talking to Golu](assets/shot-talk.jpg) |
+| **Break the wall** | **Pick a game** |
+| ![Smashing a brick wall](assets/shot-wall.jpg) | ![Dashboard](assets/shot-dash.jpg) |
 
 | Candy Coast | Monsoon Bazaar | Dino Dash |
 | --- | --- | --- |
@@ -23,6 +25,10 @@ A Roblox-style game universe that runs in the browser. You crash-land in Robucra
 ## What's inside
 
 - **Robucraft Town**: an open island with eight districts, a main story, side quests, 24 hidden stars, hoverboards, launch pads, and crates you can carry and throw. Portals are spread across the island, each in a place that suits it.
+- **The Scrap King**: a story chapter with directed cutscenes and a flashback. Kabaad steals Bit, a torn map is hidden in four places, and the trail ends on Turtle Rock with a giant mechanical crab.
+- **Physics you can use**: crates stack and topple, barrels roll and float, balls bounce, and red barrels set each other off. Lift anything, throw anything, weigh down a plate, or blow a rock open.
+- **Emotions**: twelve painted expressions with matching body language. Townsfolk have moods. Answer them with the emote wheel and friendships grow.
+- **Buried treasure**: dig up twelve relics for the treasure shelf. When the last chest is found, new ones are buried.
 - **Walls that really break**: walls are made of separate bricks. A hit knocks out the bricks near it with the force and direction of the blow, unsupported bricks above fall, and the pieces tumble, bounce and raise dust.
 - **Dashboard**: every game on one screen, with progress, daily quests, badges, levels and avatars.
 - **Warp Run**: five platform worlds with rails to grind, cannons, walls to smash, combos and four bosses. Smash every crate for the gem, beat the clock for the ribbon, and rescue lost bots. One world is a chase you run toward the screen.
@@ -52,6 +58,7 @@ Every answer from a model is checked and size-limited before it can touch the wo
 | Move / look | Left thumb / drag on the right | WASD / mouse |
 | Jump, hover | Tap, then hold in the air | Space, then hold in the air |
 | Spin | Button | J or click |
+| Emote wheel | Button | Q, then 1 to 8 |
 | Use, talk, ride, pick up | Button | E |
 | Dodge (story), sprint | Button | Shift |
 | Strike, heavy, throw, rage | Buttons | Click or J, right-click or K, Q, R |
@@ -70,14 +77,18 @@ npm start        # http://localhost:8080
 npm test         # agent, structures and physics tests (Node 22.15+)
 ```
 
-## How it's drawn
+## How it's made
 
-Surfaces use 28 original textures with relief, painted by `tools/bake_textures.py` and projected in the shader, so no model needs UV maps. Lighting combines a sun with soft shadows that follow the player, sky reflections, bloom and colour grading. Grass sways, water and lava move, and bricks and debris are instanced. Characters are jointed and animated in code, and sound and music are synthesised. Resolution adjusts itself to the device. The only library is [three.js](https://threejs.org).
+- **Models** are sculpted in code from soft boxes, tapered cylinders, cones and weathered rock (`src/core/shapes.js`). There are no model files.
+- **Surfaces** use 28 original textures with relief, painted by `tools/bake_textures.py` and projected in the shader.
+- **Foliage** is thousands of small leaf sprays, lit as round crowns and moved by the wind.
+- **Light** combines a sun with soft shadows, sky reflections, ambient occlusion, bloom, colour grading and a focus blur in cutscenes. Quality drops by itself on slower devices.
+- **Physics** runs on [cannon-es](https://github.com/pmndrs/cannon-es) (MIT). Rendering uses [three.js](https://threejs.org) (MIT). Sound and music are synthesised.
 
 ```
-src/core     engine, textures, terrain, debris, characters, input, audio, UI
+src/core     engine, shapes, textures, terrain, physics, characters, faces, input, audio, UI
 src/dash.js  dashboard
-src/worlds   hub, warp, story, racing, bike, temple, obby, creator
+src/worlds   hub, tale (story chapter), relics, kit, warp, story, racing, bike, temple, obby, creator
 src/ai       agent (language to actions) and structures (actions to blocks)
 ```
 
