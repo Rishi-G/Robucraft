@@ -57,7 +57,7 @@ Bits earned in any game unlock avatars.
 
 Open **Play with friends**, tap **Make a room** and send the link. There is no game server:
 
-- Two public MQTT relays (EMQX and HiveMQ) introduce the players. Everything sent through them is encrypted with a key made from the room code.
+- Public MQTT relays (EMQX, HiveMQ, shiftr.io and Eclipse) introduce the players. Everything sent through them is encrypted with a key made from the room code.
 - After that, browsers talk directly over WebRTC. If a network blocks this, the encrypted relays carry a slower version of the game.
 - Players connected directly can see each other's IP address, as in any peer-to-peer game. Share room links only with people you know. There is no open text chat, only ready-made phrases and emotes.
 - The Scrap King story, Rudra, the temple, the obby and the bike ride are still one-player. In the town, each player has their own quests and crates.
