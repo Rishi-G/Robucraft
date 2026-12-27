@@ -24,6 +24,9 @@ export function surface(o = {}, kind = 'prop') { // kind: 'prop' (object space) 
       #ifdef USE_INSTANCING
       mm = mat3(instanceMatrix); vP *= length(mm[0]); vP += instanceMatrix[3].xyz * .37; mm[0]=normalize(mm[0]); mm[1]=normalize(mm[1]); mm[2]=normalize(mm[2]);
       #endif
+      #ifdef USE_SKINNING
+      mm = mat3(bindMatrixInverse) * mat3(skinWeight.x * boneMatX + skinWeight.y * boneMatY) * mat3(bindMatrix);
+      #endif
       vX = normalMatrix * (mm * vec3(1.,0.,0.)); vY = normalMatrix * (mm * vec3(0.,1.,0.)); vZ = normalMatrix * (mm * vec3(0.,0.,1.));`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       precision highp sampler2DArray; uniform sampler2DArray tA,tD; varying vec4 vW; flat varying float vT; varying vec3 vP,vN0,vX,vY,vZ; ${arr('SC', SCALE)}${arr('BM', BUMP)}${arr('MT', METAL)}
@@ -37,7 +40,15 @@ export function surface(o = {}, kind = 'prop') { // kind: 'prop' (object space) 
       { vec3 an = abs(vN0); int L = int(vT + .5); vec3 dx = dFdx(vP), dy = dFdy(vP); vec2 uv, ux, uy;
         if (an.y > max(an.x, an.z)) { uv = vP.xz; ux = dx.xz; uy = dy.xz; gT = vX; gB = vZ; } else if (an.x > an.z) { uv = vec2(vP.z, -vP.y); ux = vec2(dx.z, -dx.y); uy = vec2(dy.z, -dy.y); gT = vZ; gB = -vY; } else { uv = vec2(vP.x, -vP.y); ux = vec2(dx.x, -dx.y); uy = vec2(dy.x, -dy.y); gT = vX; gB = -vY; }
         if (L == 40) { L = 2; float fr = fract(vP.y); float lip = .62 + .2 * sin(uv.x * 9.) * sin(uv.x * 4.3 + vP.x + vP.z) + .1 * sin(uv.x * 23.); if (fr > lip) { L = 1; diffuseColor.rgb = vec3(.155,.6,.1) * (.75 + fr * .3) * (dot(diffuseColor.rgb, vec3(.33)) / .19); } else diffuseColor.rgb *= smoothstep(-.02, .16, lip - fr) * .45 + .55; }
-        float sc = SC[L]; vec3 q = vec3(uv * sc, float(L)); vec3 a = textureGrad(tA, q, ux * sc, uy * sc).rgb * 2.; gD = textureGrad(tD, q, ux * sc, uy * sc).rgb; gM = MT[L]; gBump = BM[L];
+        float sc = SC[L]; gBump = BM[L];
+        #ifdef FIGURE
+        sc *= 2.3; 
+        #endif
+        vec3 q = vec3(uv * sc, float(L)); vec3 a = textureGrad(tA, q, ux * sc, uy * sc).rgb * 2.; gD = textureGrad(tD, q, ux * sc, uy * sc).rgb; gM = MT[L];
+        #ifdef FIGURE
+        gBump *= .6;
+        #endif
+        
         float mac = textureLod(tA, vec3(uv * .031, 9.), 2.).r * 2. - .95; diffuseColor.rgb *= a * (1. + mac * .9);
         ${vox ? `vec3 bf = abs(fract(vP) - .5) * (1. - an); float be = max(bf.x, max(bf.y, bf.z)); float far = 1. - smoothstep(16., 44., length(vViewPosition)); if (L > 2 && L != 4 && L != 9 && L != 7) diffuseColor.rgb *= 1. - smoothstep(.465, .5, be) * .3 * far;` : ''} }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * clamp(gD.b, .06, 1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = max(metalness, gM);')

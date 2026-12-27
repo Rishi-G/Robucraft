@@ -1,18 +1,20 @@
 # Robucraft
 
-A Roblox-style game universe that runs in the browser. You crash-land in Robucraft Town, meet its people and robots, smash, ride and throw things, and help bring the town's dead Core back to life. Portals all over the island lead to platform worlds, a story quest, kart races, a highway ride, a temple raid, and worlds you make yourself with an AI builder.
+A Roblox-style game universe that runs in the browser. You crash-land in Robucraft Town, meet its people and robots, smash, ride and throw things, and help bring the town's dead Core back to life. Portals all over the island lead to platform worlds, a story quest, kart and animal races, a highway ride, a temple raid, and worlds you make yourself with an AI builder.
 
 **Play: https://rishi-g.github.io/Robucraft/**
 
 ![Robucraft](assets/cover.jpg)
 
-| The Scrap King arrives | Throw his barrels back |
+![The cast](assets/shot-cast.jpg)
+
+| Nitro League: Tiger Run | Nitro League: Elephant Durbar |
 | --- | --- |
+| ![Racing on tigers](assets/thumb/gp1.jpg) | ![Racing on elephants](assets/thumb/gp3.jpg) |
+| **The Scrap King arrives** | **Throw his barrels back** |
 | ![Cutscene with Kabaad](assets/shot-scene.jpg) | ![Boss fight with a giant crab](assets/shot-boss.jpg) |
-| **Dig up treasure** | **Be kind, get a clue** |
-| ![An open treasure chest](assets/shot-treasure.jpg) | ![Talking to Golu](assets/shot-talk.jpg) |
-| **Break the wall** | **Pick a game** |
-| ![Smashing a brick wall](assets/shot-wall.jpg) | ![Dashboard](assets/shot-dash.jpg) |
+| **Be kind, get a clue** | **Pick a game** |
+| ![Talking to Golu](assets/shot-talk.jpg) | ![Dashboard](assets/shot-dash.jpg) |
 
 | Candy Coast | Monsoon Bazaar | Dino Dash |
 | --- | --- | --- |
@@ -32,6 +34,7 @@ A Roblox-style game universe that runs in the browser. You crash-land in Robucra
 - **Walls that really break**: walls are made of separate bricks. A hit knocks out the bricks near it with the force and direction of the blow, unsupported bricks above fall, and the pieces tumble, bounce and raise dust.
 - **Dashboard**: every game on one screen, with progress, daily quests, badges, levels and avatars.
 - **Warp Run**: five platform worlds with rails to grind, cannons, walls to smash, combos and four bosses. Smash every crate for the gem, beat the clock for the ribbon, and rescue lost bots. One world is a chase you run toward the screen.
+- **Nitro League**: ten long races, about six minutes each, on karts, monster buggies, hover cars, jet skis, sleds, tigers, elephants, polar bears and raptors. Seven rivals, items to throw, ramps with trick boosts, hurdles, and a track that changes every lap: traffic, falling rocks, nightfall.
 - **Rudra and the Broken Sun**: three chapters of third-person combat with combos, a returning trident, dodge rolls, rage mode, checkpoints and three multi-phase bosses.
 - **Turbo Circuit**: two tracks, five rivals, drifting and boost pads.
 - **Highway Rider**: an endless motorbike run through four regions with traffic, ramps and near-miss combos.
@@ -79,7 +82,8 @@ npm test         # agent, structures and physics tests (Node 22.15+)
 
 ## How it's made
 
-- **Models** are sculpted in code from soft boxes, tapered cylinders, cones and weathered rock (`src/core/shapes.js`). There are no model files.
+- **Characters and animals** are sculpted in code as blended volumes (`src/core/sculpt.js`, `body.js`, `fauna.js`), turned into one smooth skin each, and bound to a skeleton. Clothes are shells grown from the body, so belts and coats fit every figure. `tools/bake.py` simplifies them with [meshoptimizer](https://github.com/zeux/meshoptimizer) (MIT) and packs them into `assets/bodies.bin`. Run it after changing a character.
+- **Everything else** is built from soft boxes, tapered cylinders, cones and weathered rock (`src/core/shapes.js`).
 - **Surfaces** use 28 original textures with relief, painted by `tools/bake_textures.py` and projected in the shader.
 - **Foliage** is thousands of small leaf sprays, lit as round crowns and moved by the wind.
 - **Light** combines a sun with soft shadows, sky reflections, ambient occlusion, bloom, colour grading and a focus blur in cutscenes. Quality drops by itself on slower devices.
@@ -88,7 +92,7 @@ npm test         # agent, structures and physics tests (Node 22.15+)
 ```
 src/core     engine, shapes, textures, terrain, physics, characters, faces, input, audio, UI
 src/dash.js  dashboard
-src/worlds   hub, tale (story chapter), relics, kit, warp, story, racing, bike, temple, obby, creator
+src/worlds   hub, tale (story chapter), relics, kit, warp, story, racing, grandprix, beasts, bike, temple, obby, creator
 src/ai       agent (language to actions) and structures (actions to blocks)
 ```
 

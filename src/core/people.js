@@ -6,10 +6,10 @@ import { fx } from './engine.js';
 import { smoke, debris } from './debris.js';
 Object.assign(LOOKS, {
   mira: { skin: 0xb87952, shirt: 0xe8457a, pants: 0xfff0d8, hair: 0x2a1820, hs: 'bun', skirt: 0xe8457a, trim: 0xffc933, sash: 0xffb01f, ear: 1, lash: 1 },
-  chacha: { skin: 0x9c6544, shirt: 0xfff0d8, pants: 0x6a8ad0, hair: 0xe8e4e0, beard: 1, turban: 0xff8a1f, apron: 0xd8573a, short: 1 }, golu: { skin: 0xb87952, shirt: 0xffd23f, pants: 0x3f6fe0, hair: 0x1d1720, cap: 0xe04848, short: 1, stripe: 0xffffff },
-  rani: { skin: 0xc98d62, shirt: 0x1fb8a8, pants: 0x4a4668, hair: 0x5a2418, hs: 'tail', strap: 0xffc02e, goggles: 0x3a3140, glove: 0x6b3f22, lash: 1, belt: 0xc98a12 }, dada: { skin: 0xc98d62, shirt: 0x7ab85a, pants: 0x8a6a48, hair: 0xf2efe8, hat: 0xe8c878, beard: 1, glasses: 0x4a4668 },
-  dholi: { skin: 0x9c6544, shirt: 0xff7a1f, pants: 0xffffff, hair: 0x1d1720, sash: 0xe8457a, band: 0xffc933, turban: 0xe8457a }, nani: { skin: 0xb87952, shirt: 0x5a7ad8, pants: 0xfff0d8, hair: 0xe8e0e0, hs: 'bun', skirt: 0x5a7ad8, trim: 0xffc933, glasses: 0xc98a12, ear: 1 },
-  kabaad: { skin: 0xc88a6a, shirt: 0x5a3f7a, pants: 0x3a3140, hair: 0x7a2f8a, beard: 1, tricorn: 0x2a1c38, coat: 0x4a2a5e, trim: 0xc98a12, belt: 0xc98a12, glove: 0x3a2a30, iris: 0xe04a1f, goggles: 0x3a3140 },
+  chacha: { big: 1.1, skin: 0x9c6544, shirt: 0xfff0d8, pants: 0x6a8ad0, hair: 0xe8e4e0, beard: 1, turban: 0xff8a1f, apron: 0xd8573a, short: 1 }, golu: { skin: 0xb87952, shirt: 0xffd23f, pants: 0x3f6fe0, hair: 0x1d1720, cap: 0xe04848, short: 1, stripe: 0xffffff },
+  rani: { skin: 0xc98d62, shirt: 0x1fb8a8, pants: 0x4a4668, hair: 0x5a2418, hs: 'tail', strap: 0xffc02e, goggles: 0x3a3140, glove: 0x6b3f22, lash: 1, belt: 0xc98a12 }, dada: { old: 1, skin: 0xc98d62, shirt: 0x7ab85a, pants: 0x8a6a48, hair: 0xf2efe8, hat: 0xe8c878, beard: 1, glasses: 0x4a4668 },
+  dholi: { jaw: 1.06, skin: 0x9c6544, shirt: 0xff7a1f, pants: 0xffffff, hair: 0x1d1720, sash: 0xe8457a, band: 0xffc933, turban: 0xe8457a }, nani: { old: 1, skin: 0xb87952, shirt: 0x5a7ad8, pants: 0xfff0d8, hair: 0xe8e0e0, hs: 'bun', skirt: 0x5a7ad8, trim: 0xffc933, glasses: 0xc98a12, ear: 1 },
+  kabaad: { big: 1, jaw: 1.12, skin: 0xc88a6a, shirt: 0x5a3f7a, pants: 0x3a3140, hair: 0x7a2f8a, beard: 1, tricorn: 0x2a1c38, coat: 0x4a2a5e, trim: 0xc98a12, belt: 0xc98a12, glove: 0x3a2a30, iris: 0xe04a1f, goggles: 0x3a3140 },
   foreman: { tx: { skin: TX.metal, shirt: TX.metal, pants: TX.metal }, skin: 0xffb01f, shirt: 0xffa01a, pants: 0x4a4668, eye: 0x5df0ff, helmet: 0xffd23f, visor: 0x2a2160, accent: 0x4a4668 }, sweeper: { tx: { skin: TX.metal, shirt: TX.metal, pants: TX.metal }, skin: 0xe8eef8, shirt: 0x3fc0f0, pants: 0x4a5a7a, eye: 0x7affc0, antenna: 1, accent: 0xffffff }, guard: { tx: { skin: TX.metal, shirt: TX.metal, pants: TX.metal }, skin: 0x8a90b0, shirt: 0x5a4fd0, pants: 0x3a3468, eye: 0xff9a3a, belt: 0xffc933, antenna: 1, accent: 0xffc933 },
 });
 export class Person {

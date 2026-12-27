@@ -17,7 +17,7 @@ export function initEngine() {
   renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' });
   G.renderer = renderer; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 2.2; Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 110 }); sun.shadow.bias = -.0012; sun.shadow.normalBias = .05; setQuality(); resize(); addEventListener('resize', resize); initInput(cv); requestAnimationFrame(loop);
 }
-export function setQuality() { const m = { low: .7, medium: 1, high: 2, auto: 1.5 }[save.quality] || 1.5; ratio = Math.min(devicePixelRatio, m); renderer.setPixelRatio(ratio); const lo = save.quality === 'low'; post.ao = !lo && save.quality !== 'medium'; sun.castShadow = !lo; post.on = !lo; post.samples = save.quality === 'high' ? 4 : devicePixelRatio > 1.4 ? 2 : 4; resize(); }
+export function setQuality() { const m = { low: .7, medium: 1, high: 2, auto: input.touch ? (save.autoR || 1) : 1.5 }[save.quality] || 1.5; const tl = input.touch && save.quality === 'auto'; ratio = Math.min(devicePixelRatio, m); renderer.setPixelRatio(ratio); const lo = save.quality === 'low'; post.ao = !lo && save.quality !== 'medium' && !(tl && !save.autoAO); sun.castShadow = !lo; post.on = !lo; post.samples = save.quality === 'high' ? 4 : devicePixelRatio > 1.4 ? 2 : 4; if (input.touch && save.quality !== 'high' && sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; } resize(); }
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); G.camera.aspect = w / h; G.camera.fov = w < h ? 74 : 62; G.camera.updateProjectionMatrix(); }
 
 // Gradient sky drawn on one big sphere, with fog tinted to match the horizon.
@@ -95,6 +95,11 @@ export const render = () => G.mode && post.render(renderer, G.mode.scene, G.came
 function loop(t) {
   requestAnimationFrame(loop); const raw = t - last; last = t; if (G.manual) return; if (raw > 0 && raw < 200) avg += (raw - avg) * .02;
   // Auto quality: lower the resolution when frames run long, raise it again when there is room.
-  if (save.quality === 'auto' && G.mode && t - (loop.q || 0) > 2500) { loop.q = t; const max = Math.min(devicePixelRatio, 1.5), r = avg > 24 ? Math.max(.6, ratio - .2) : avg < 17.5 ? Math.min(max, ratio + .1) : ratio; if (avg > 26 && ratio <= 1.01) { if (post.ao) post.ao = false; else if (post.samples > 0 && post.on) { post.samples = 0; } else if (sun.castShadow) sun.castShadow = false; else post.on = false; } if (Math.abs(r - ratio) > .01) { ratio = r; renderer.setPixelRatio(r); } }
-  tick(Math.min(raw / 1000, .05) || .016); if (!G.hide) render();
+  if (save.quality === 'auto' && G.mode && !busy && t - (loop.q || 0) > 1100) {
+    loop.q = t; const max = Math.min(devicePixelRatio, input.touch ? 1.35 : 1.5), slow = avg > 21, room = avg < 17.2; loop.ok = room ? (loop.ok || 0) + 1 : 0; let r = ratio;
+    if (slow) { loop.fail = (loop.fail || 0) + 1; if (post.ao) { post.ao = false; save.autoAO = 0; } else if (ratio > .82) r = Math.max(.8, ratio - .18); else if (post.samples > 0) post.samples = 0; else if (ratio > .62) r = Math.max(.6, ratio - .1); else if (avg > 28 && sun.castShadow) sun.castShadow = false; else if (avg > 32) post.on = false; }
+    else if (loop.ok > 5 && (loop.fail || 0) < 6) { loop.ok = 0; if (ratio < max - .02) r = Math.min(max, ratio + .1); else if (!post.ao && post.on && post.samples) { post.ao = true; save.autoAO = 1; } }
+    if (Math.abs(r - ratio) > .01) { ratio = r; save.autoR = +r.toFixed(2); renderer.setPixelRatio(r); resize(); }
+  }
+  { const f = Math.min(raw / 1000, .05) || .016, e = loop.e = (loop.e ?? f) + (f - (loop.e ?? f)) * .3; loop.debt = (loop.debt || 0) + f - e; const d = Math.max(.004, Math.min(.05, e + loop.debt * .1)); loop.debt -= d - e; tick(d); } if (!G.hide) render();
 }

@@ -4,13 +4,13 @@ import { ui, h } from './core/ui.js';
 import { input } from './core/input.js';
 import { save, persist } from './core/save.js';
 import { sfx, music, engine } from './core/audio.js';
-import { Avatar, LOOKS } from './core/avatar.js';
+import { Avatar, LOOKS, loadBodies } from './core/avatar.js';
 import { openGame } from './worlds/hub.js';
 import * as dash from './dash.js';
 import { WORLDS } from './worlds/warp.js';
 import { relic } from './worlds/relics.js';
 import { CHAPTERS } from './worlds/story.js';
-import './worlds/racing.js'; import './worlds/bike.js'; import './worlds/obby.js'; import './worlds/temple.js';
+import './worlds/racing.js'; import { RACES } from './worlds/grandprix.js'; import './worlds/bike.js'; import './worlds/obby.js'; import './worlds/temple.js';
 import { TERRAINS, SIZES, newSpec, fromCode } from './worlds/creator.js';
 import { localPlan } from './ai/agent.js';
 
@@ -24,6 +24,7 @@ const INFO = {
 };
 const small = t => h('p', { className: 'small', textContent: t });
 function open(id) {
+  if (id.startsWith('gp')) { const i = +id.slice(2), R = RACES[i], v = save.best[id], w = save.gp?.[id]; return ui.panel(R.name, [thumb(id), h('p', { textContent: R.line + '. Seven rivals, items to throw, and a track that changes every lap.' }), small(v ? `Best place ${w}. Best time ${Math.floor(v / 60)}:${(v % 60).toFixed(1).padStart(4, '0')}` : 'A full race takes about six minutes.')], [['Race', () => { go('league', { race: i, title: R.name }); }, 'go']]); }
   if (id === 'create') return createPanel(); if (id === 'warp') return ui.panel('Warp Run', [ART.warp(), h('p', { textContent: INFO.warp[1] })], WORLDS.map((w, i) => { const r = (save.warp || {})[i] || {}; return [w.name + (r.done ? (r.gem ? ' (gem)' : ' (cleared)') : ''), () => { go('warp', { world: i, title: w.name }); }, r.done ? '' : 'go']; })); const [t, d] = INFO[id], b = save.best;
   if (id === 'story') { const n = Math.min(save.chapter, 2); return ui.panel(t, [ART.story(), h('p', { textContent: d }), small(save.chapter > 2 ? 'Story finished. Replay any chapter.' : 'Finish a chapter to unlock the next one.')], CHAPTERS.map((c, i) => [`${i + 1}. ${c.name}`, () => { if (i > save.chapter) { ui.toast('Finish the chapter before it first'); return false; } go('story', { chapter: i, title: c.name }); }, i === n ? 'go' : ''])); }
   if (id === 'race') return ui.panel(t, [ART.race(), h('p', { textContent: d }), small([['Sunset Bay', b.race0], ['Frost Ring', b.race1]].map(([n, v]) => `${n}: ${v ? 'best ' + v + 's' : 'no time yet'}`).join('. '))], [['Sunset Bay', () => { go('race', { track: 0, title: 'Sunset Bay' }); }, 'go'], ['Frost Ring', () => { go('race', { track: 1, title: 'Frost Ring' }); }, 'teal']]);
@@ -48,7 +49,7 @@ const pics = {}; function pic(k) {
 }
 const PRICE = { rookie: 0, rudra: 0, explorer: 150, racer: 150, ninja: 250, robot: 300, astronaut: 400, dino: 500, royal: 900, captain: 1200 }, NAME = { rookie: 'Rookie', rudra: 'Rudra', explorer: 'Explorer', racer: 'Racer', ninja: 'Ninja', robot: 'Robot', astronaut: 'Astronaut', dino: 'Dino', royal: 'Royal', captain: 'Captain' };
 function wardrobe(bare) {
-  const grid = h('div', { className: 'looks' }), draw = () => grid.replaceChildren(...Object.keys(PRICE).map(k => { const own = save.owned.includes(k), b = h('button', { onclick: () => { if (!own) { if (save.bits < PRICE[k]) { ui.toast(`You need ${PRICE[k] - save.bits} more bits`); return; } save.bits -= PRICE[k]; save.owned.push(k); sfx('win'); } save.look = k; persist(); sfx('click'); const p = G.mode?.pl; if (G.mode?.name === 'hub' && p) { G.mode.scene.remove(p.av.group); p.av = new Avatar(k); G.mode.scene.add(p.av.group); if (G.mode.cut) p.av.group.visible = false; } const pf = document.querySelector('.prof img'); if (pf) pf.src = pic(k); draw(); bits.textContent = `You have ${save.bits} bits. Every game pays out more.`; } }, h('img', { src: pic(k), alt: '' }), h('span', { textContent: `${NAME[k]}${own ? '' : ` ${PRICE[k]} bits`}` })); b.setAttribute('aria-pressed', save.look === k); return b; })), bits = small(`You have ${save.bits} bits. Every game pays out more.`); draw(); if (bare) return h('div', {}, bits, grid); ui.panel('Wardrobe', [bits, grid], [], { wide: true });
+  const grid = h('div', { className: 'looks' }), draw = () => grid.replaceChildren(...Object.keys(PRICE).map(k => { const own = save.owned.includes(k), b = h('button', { onclick: () => { if (!own) { if (save.bits < PRICE[k]) { ui.toast(`You need ${PRICE[k] - save.bits} more bits`); return; } save.bits -= PRICE[k]; save.owned.push(k); sfx('win'); } save.look = k; persist(); sfx('click'); const p = G.mode?.pl; if (G.mode?.name === 'hub' && p) { G.mode.scene.remove(p.av.group); p.av = new Avatar(k); G.mode.scene.add(p.av.group); p.steps(); if (G.mode.cut) p.av.group.visible = false; } const pf = document.querySelector('.prof img'); if (pf) pf.src = pic(k); draw(); bits.textContent = `You have ${save.bits} bits. Every game pays out more.`; } }, h('img', { src: pic(k), alt: '' }), h('span', { textContent: `${NAME[k]}${own ? '' : ` ${PRICE[k]} bits`}` })); b.setAttribute('aria-pressed', save.look === k); return b; })), bits = small(`You have ${save.bits} bits. Every game pays out more.`); draw(); if (bare) return h('div', {}, bits, grid); ui.panel('Wardrobe', [bits, grid], [], { wide: true });
 }
 function settings(bare) {
   const kids = [h('div', {}, 'Graphics', seg({ auto: 'Auto', low: 'Low', medium: 'Medium', high: 'High' }, save.quality, v => { save.quality = v; setQuality(); persist(); })), h('div', { className: 'two' }, h('div', {}, 'Sound', seg({ 1: 'On', 0: 'Off' }, +save.sound, v => { save.sound = v === '1'; if (!save.sound) engine(null); persist(); })), h('div', {}, 'Music', seg({ 1: 'On', 0: 'Off' }, +save.music, v => { save.music = v === '1'; persist(); }))), h('label', {}, 'Look speed', h('input', { type: 'range', min: .4, max: 2, step: .1, value: save.sens, oninput: e => { save.sens = +e.target.value; persist(); } })),
@@ -56,7 +57,7 @@ function settings(bare) {
 }
 ui.pause = () => {
   if (ui.modal || !G.mode) return; if (dash.isOpen()) return; G.paused = true; engine(null); const extra = ui.onPause?.() || [], n = G.mode.name, dlg = document.getElementById('dialog'); if (!dlg.hidden) { G.paused = false; return; }
-  ui.panel('Paused', [], [['Keep playing', () => { }, 'go'], ...extra, ...(n !== 'hub' ? [['Back to town', () => { go('hub', { from: n === 'warp' ? 'w' + G.mode.n : n }); }]] : []), ['Dashboard', () => { setTimeout(() => games(), 0); }, 'teal'], ['Avatar', () => { setTimeout(() => wardrobe(), 0); }], ['Settings', () => { setTimeout(() => settings(), 0); }]]);
+  ui.panel('Paused', [], [['Keep playing', () => { }, 'go'], ...extra, ...(n !== 'hub' ? [['Back to town', () => { go('hub', { from: n === 'warp' ? 'w' + G.mode.n : n === 'league' ? 'gp' + G.mode.n : n }); }]] : []), ['Dashboard', () => { setTimeout(() => games(), 0); }, 'teal'], ['Avatar', () => { setTimeout(() => wardrobe(), 0); }], ['Settings', () => { setTimeout(() => settings(), 0); }]]);
 };
 ui.unpause = () => { if (dash.isOpen()) { input.enabled = false; return; } G.paused = false; };
 document.getElementById('pausebtn').onclick = e => { e.currentTarget.blur(); sfx('click'); if (ui.modal) ui.modal.shut?.(); else ui.pause(); };
@@ -65,7 +66,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { per
 async function boot() {
   if (input.touch) document.body.classList.add('touch');
   try { initEngine(); } catch (e) { console.error(e); document.getElementById('fadetitle').textContent = 'Robucraft'; document.querySelector('#fade span').textContent = 'This device or browser has WebGL turned off, so the 3D game can\'t start.'; return; }
-  await textures();
+  await Promise.all([textures(), loadBodies('assets/bodies.bin')]);
   const m = location.hash.match(/^#w=(.+)/s); if (m) { try { const s = await fromCode(m[1]); history.replaceState(null, '', location.pathname + location.search); await go('create', { spec: s, title: s.name }); return; } catch { history.replaceState(null, '', location.pathname + location.search); setTimeout(() => ui.toast('That world link is incomplete, so here is the hub.'), 900); } }
   await go('hub'); games();
 }
