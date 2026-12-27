@@ -8,6 +8,7 @@ import { input, layout } from '../core/input.js';
 import { ui, h } from '../core/ui.js';
 import { sfx, music } from '../core/audio.js';
 import { save, persist } from '../core/save.js';
+import { stat, gain } from '../core/progress.js';
 import { compile, siteLevel } from '../ai/structures.js';
 import { plan, llm, PROVIDERS, IDEAS, hostModel, spacing } from '../ai/agent.js';
 
@@ -91,13 +92,13 @@ class Creator {
       x = Math.max(1, Math.min(S - 2, x)); z = Math.max(1, Math.min(S - 2, z)); if (isB) this.sites.push({ x, z, r: r * .85 }); if (this.sites.length > 80) this.sites.shift();
       const q = { ...a, turn: (turn + num(a.turn, 0)) & 3 }; if (!isB) q.worldY = gy; if (a.op === 'line') { q.z = -a.z; q.z2 = -a.z2; } for (const c of compile(q, w, x, z)) { const k = w.i(c[0], c[1], c[2]); set.delete(k); set.set(k, c); } if (set.size > 160000) break;
     }
-    const list = [...set.values()].filter(c => w.get(c[0], c[1], c[2]) !== c[3]).sort((a, b) => a[1] - b[1]); if (list.length) { this.queue.push({ list, i: 0, rate: Math.max(3, Math.ceil(list.length / 330)), old: [] }); sfx('zap'); }
+    const list = [...set.values()].filter(c => w.get(c[0], c[1], c[2]) !== c[3]).sort((a, b) => a[1] - b[1]); if (list.length) { stat('asks'); gain(15); this.queue.push({ list, i: 0, rate: Math.max(3, Math.ceil(list.length / 330)), old: [] }); sfx('zap'); }
   }
   undoLast() { if (this.queue.length) { ui.toast('Wait for Bit to finish first'); return; } const u = this.undo.pop(); if (!u) { ui.toast('Nothing to undo'); return; } for (let i = u.length - 1; i >= 0; i--) this.world.set(...u[i]); this.dirty = true; sfx('break'); }
   edit(x, y, z, id) { const w = this.world, o = w.get(x, y, z); if (y < 1 || !w.set(x, y, z, id)) return false; this.undo.push([[x, y, z, o]]); if (this.undo.length > 60) this.undo.shift(); this.dirty = true; return true; }
   act(ray, put) {
     const hit = this.world.ray(ray.origin, ray.direction, input.touch || !input.locked ? 40 : 9, id => !BLOCKS[id].liquid || put === 'over'); if (!hit) return; const p = this.pl.pos;
-    if (put) { const { px, py, pz } = hit, id = this.hot[this.sel]; if (!BLOCKS[id].liquid && px + 1 > p.x - .32 && px < p.x + .32 && pz + 1 > p.z - .32 && pz < p.z + .32 && py + 1 > p.y && py < p.y + 1.7) return; if (this.edit(px, py, pz, id)) { sfx('place'); fx.burst(px + .5, py + .5, pz + .5, BLOCKS[id].color, 4, { v: 2, up: 2, s: .1 }); } }
+    if (put) { const { px, py, pz } = hit, id = this.hot[this.sel]; if (!BLOCKS[id].liquid && px + 1 > p.x - .32 && px < p.x + .32 && pz + 1 > p.z - .32 && pz < p.z + .32 && py + 1 > p.y && py < p.y + 1.7) return; if (this.edit(px, py, pz, id)) { sfx('place'); stat('blocks'); fx.burst(px + .5, py + .5, pz + .5, BLOCKS[id].color, 4, { v: 2, up: 2, s: .1 }); } }
     else { const id = hit.id; if (this.edit(hit.x, hit.y, hit.z, 0)) { sfx('break'); fx.burst(hit.x + .5, hit.y + .5, hit.z + .5, BLOCKS[id].top ?? BLOCKS[id].color, 12, { v: 3, up: 3 }); } }
   }
   pet(k, x = this.spec.size / 2 + (Math.random() - .5) * 24, z = this.spec.size / 2 + (Math.random() - .5) * 24) { const S = this.spec.size; x = Math.max(2, Math.min(S - 3, x)); z = Math.max(2, Math.min(S - 3, z)); const a = new Animal(k), y = this.world.top(x, z); if (!y) return; a.group.position.set(x, y, z); this.scene.add(a.group); this.pets.push({ a, d: Math.random() * 6, t: 0, go: 0, f: 0 }); }

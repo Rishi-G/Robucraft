@@ -8,6 +8,7 @@ import { input, layout } from '../core/input.js';
 import { ui, h } from '../core/ui.js';
 import { sfx, music } from '../core/audio.js';
 import { save, earn, best } from '../core/save.js';
+import { stat, gain } from '../core/progress.js';
 const C = [0xff5a52, 0xff9331, 0xffd84a, 0x3dbb5e, 0x1fc7b6, 0x3f6fe0, 0x8d5be0, 0xff8fc0];
 class Obby {
   enter() {
@@ -49,6 +50,6 @@ class Obby {
     this.cps.forEach((c, i) => { if (i > this.cp && Math.abs(w.z - c.z) < 3.2 && Math.abs(w.x) < 3.8 && Math.abs(w.y - c.y) < 1.5) { this.cp = i; sfx('coin'); fx.burst(c.x - 2.4, c.y + 3, c.z, 0xffd84a, 22, { up: 6 }); if (i === this.cps.length - 1) this.win(); else ui.toast(`Checkpoint ${i} of 10`); } });
     ui.hud({ left: `Checkpoint ${this.cp}/10\nFalls ${this.falls}`, right: `${this.time.toFixed(1)}s` });
   }
-  win() { this.done = true; const rec = best('obby', +this.time.toFixed(1), true), prize = 100 + (this.falls ? 0 : 100); earn(prize); sfx('win'); this.pl.av.play('cheer', 2.5); this.pl.canMove = false; setTimeout(() => G.mode === this && ui.panel('Course complete!', [h('p', { textContent: `${this.time.toFixed(1)}s with ${this.falls} ${this.falls === 1 ? 'fall' : 'falls'}${rec ? ', your best time' : ''}. You earned ${prize} bits.` })], [['Run it again', () => { go('obby'); }, 'go'], ['Hub', () => { go('hub'); }]], { close: false }), 2000); }
+  win() { this.done = true; const rec = best('obby', +this.time.toFixed(1), true), prize = 100 + (this.falls ? 0 : 100); earn(prize); gain(90); stat('clears'); sfx('win'); this.pl.av.play('cheer', 2.5); this.pl.canMove = false; setTimeout(() => G.mode === this && ui.panel('Course complete!', [h('p', { textContent: `${this.time.toFixed(1)}s with ${this.falls} ${this.falls === 1 ? 'fall' : 'falls'}${rec ? ', your best time' : ''}. You earned ${prize} bits.` })], [['Run it again', () => { go('obby'); }, 'go'], ['Hub', () => { go('hub'); }]], { close: false }), 2000); }
 }
 register('obby', () => new Obby());

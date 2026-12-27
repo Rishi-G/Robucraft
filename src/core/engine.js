@@ -42,7 +42,7 @@ export const SKIES = {
   coast: { top: 0x0f8ff0, bot: 0xaef6ff, sun: 0xfff3c8, si: 2.4, amb: 0xe8fbff, gnd: 0xffd9b8, ai: 2, dir: [.5, .8, -.45] },
   bazaar: { top: 0xff6a8a, bot: 0xffe08a, sun: 0xffe2a0, si: 2.4, amb: 0xfff0d8, gnd: 0xffa890, ai: 1.9, dir: [-.6, .6, -.5] },
   jurassic: { top: 0x12a9b8, bot: 0xd9ff9c, sun: 0xfff6b8, si: 2.3, amb: 0xf0ffe0, gnd: 0xb8d078, ai: 1.9, dir: [.5, .8, .4] },
-  orbit: { top: 0x1a0f5c, bot: 0xb03ad8, sun: 0xffd0ff, si: 1.9, amb: 0xd8c8ff, gnd: 0x8a5af0, ai: 2.1, dir: [.4, .8, -.5], stars: 1 },
+  orbit: { top: 0x1a0f5c, bot: 0xb03ad8, sun: 0xffd0ff, si: 1.9, amb: 0xd8c8ff, gnd: 0x8a5af0, ai: 2.1, dir: [.4, .8, -.5], stars: 1, clouds: .5 },
   carnival: { top: 0x3a5cf0, bot: 0xd8f0ff, sun: 0xffffff, si: 2, amb: 0xf0f6ff, gnd: 0xc0d0ff, ai: 2, dir: [-.4, .8, -.5] },
 };
 // Reflections: each sky is baked once into a small environment map, so gold, ice and water mirror it.

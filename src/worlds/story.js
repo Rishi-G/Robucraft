@@ -8,6 +8,7 @@ import { input, layout } from '../core/input.js';
 import { ui } from '../core/ui.js';
 import { sfx, music } from '../core/audio.js';
 import { save, persist, earn } from '../core/save.js';
+import { stat, gain } from '../core/progress.js';
 
 export const CHAPTERS = [
   { name: 'The Frost Vale', sky: 'frost', ground: B.snow, under: B.stone, cliff: B.stone, accent: B.ice, pit: B.water, foe: 'frost', hue: 0x9ff4ff, turn: .8,
@@ -142,9 +143,9 @@ class Story {
     if (p.hp <= 0) this.die();
   }
   die() { const p = this.pl; p.hp = 0; p.canMove = false; p.av.play('die', .6); sfx('lose'); this.over = true; ui.banner('You fell', 'But guardians get up'); setTimeout(() => G.mode === this && go('story', { chapter: this.n, at: this.stage, title: this.c.name }), 2000); }
-  kill(f) { this.kills++; this.pl.rage = Math.min(100, this.pl.rage + (f.kind === 'brute' ? 26 : 13)); const p = f.pos; for (let i = 0; i < (f.boss ? 14 : 2); i++) this.item('coin', p.x + (Math.random() - .5) * 3, p.y + .7, p.z + (Math.random() - .5) * 3); if (!f.boss && Math.random() < .3) this.item('hp', p.x, p.y + .7, p.z); if (f.boss) this.win(); }
+  kill(f) { this.kills++; stat('foes'); this.pl.rage = Math.min(100, this.pl.rage + (f.kind === 'brute' ? 26 : 13)); const p = f.pos; for (let i = 0; i < (f.boss ? 14 : 2); i++) this.item('coin', p.x + (Math.random() - .5) * 3, p.y + .7, p.z + (Math.random() - .5) * 3); if (!f.boss && Math.random() < .3) this.item('hp', p.x, p.y + .7, p.z); if (f.boss) this.win(); }
   win() {
-    this.over = true; ui.boss('', null); music(null); sfx('win'); this.foes.forEach(f => !f.boss && f.dead == null && f.hurt(9999)); const n = this.n; save.chapter = Math.max(save.chapter, n + 1); earn(150); this.pl.av.play('cheer', 2);
+    this.over = true; ui.boss('', null); music(null); sfx('win'); this.foes.forEach(f => !f.boss && f.dead == null && f.hurt(9999)); const n = this.n; save.chapter = Math.max(save.chapter, n + 1); earn(150); stat('boss'); gain(150); this.pl.av.play('cheer', 2);
     setTimeout(() => G.mode === this && ui.dialog(this.c.post).then(() => { if (G.mode !== this) return; if (n < 2) go('story', { chapter: n + 1, title: CHAPTERS[n + 1].name }); else { if (!save.owned.includes('royal')) save.owned.push('royal'); persist(); ui.panel('The sun is whole again', [Object.assign(document.createElement('p'), { textContent: 'You finished Rudra and the Broken Sun. The Royal outfit is now in your wardrobe.' })], [['Back to the hub', () => { go('hub'); }, 'go'], ['Play again', () => { go('story', { chapter: 0 }); }]], { close: false }); } }), 2600);
   }
   strike(d, arc, range, o = {}) { const p = this.pl; let n = 0, mul = this.raging > 0 ? 1.9 : 1; for (const f of this.foes) { if (f.dead != null) continue; const dx = f.pos.x - p.pos.x, dz = f.pos.z - p.pos.z, q = Math.hypot(dx, dz) - f.s * .4; if (q > range || Math.abs(f.pos.y - p.pos.y) > 2.6) continue; let a = Math.atan2(dx, dz) - p.face; a = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(a) < arc || q < .5) { f.hurt(d * mul * (.9 + Math.random() * .2), p.pos, o); n++; } } if (n) { G.stop = o.big ? .09 : .045; shake(o.big ? .5 : .18); p.rage = Math.min(100, p.rage + 3 * n); } }

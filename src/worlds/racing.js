@@ -8,6 +8,7 @@ import { ui, h } from '../core/ui.js';
 import { sfx, music, engine } from '../core/audio.js';
 import { save, earn, best } from '../core/save.js';
 import { rng } from '../core/voxel.js';
+import { stat, gain } from '../core/progress.js';
 import { surface, tagTex, TX } from '../core/toy.js';
 
 const TRACKS = [
@@ -65,7 +66,7 @@ class Race {
     if (this.map) { const x = this.map.getContext('2d'), X = p => 112 + p.x * .6 - 14, Z = p => 112 + (p.z - 62) * .6; x.clearRect(0, 0, 224, 224); x.strokeStyle = '#fff3dc'; x.lineWidth = 9; x.beginPath(); for (let i = 0; i < N; i += 8) x.lineTo(X(this.P[i]), Z(this.P[i])); x.closePath(); x.stroke(); for (const c of [...this.cars].reverse()) { x.fillStyle = c.me ? '#ff9a2e' : '#1fc7b6'; x.beginPath(); x.arc(X(c), Z(c), c.me ? 11 : 7, 0, 7); x.fill(); } }
   }
   focus() { return this.me; }
-  finish() { this.done = true; engine(null); const r = this.pos, prize = [120, 80, 50, 30, 20, 15][r - 1], rec = best('race' + this.track, +this.time.toFixed(2), true); earn(prize); sfx(r < 4 ? 'win' : 'lose'); this.me.a.play('cheer', 2); setTimeout(() => G.mode === this && ui.panel(r === 1 ? 'You won!' : `You finished ${r}${['st', 'nd', 'rd'][r - 1] || 'th'}`, [h('p', { textContent: `Time ${this.time.toFixed(2)}s${rec ? ', a new best' : ` (best ${save.best['race' + this.track]}s)`}. You earned ${prize} bits.` })], [['Race again', () => { go('race', { track: this.track }); }, 'go'], [TRACKS[1 - this.track].name, () => { go('race', { track: 1 - this.track, title: TRACKS[1 - this.track].name }); }], ['Hub', () => { go('hub'); }]], { close: false }), 1600); }
+  finish() { this.done = true; stat('races'); gain(60); engine(null); const r = this.pos, prize = [120, 80, 50, 30, 20, 15][r - 1], rec = best('race' + this.track, +this.time.toFixed(2), true); earn(prize); sfx(r < 4 ? 'win' : 'lose'); this.me.a.play('cheer', 2); setTimeout(() => G.mode === this && ui.panel(r === 1 ? 'You won!' : `You finished ${r}${['st', 'nd', 'rd'][r - 1] || 'th'}`, [h('p', { textContent: `Time ${this.time.toFixed(2)}s${rec ? ', a new best' : ` (best ${save.best['race' + this.track]}s)`}. You earned ${prize} bits.` })], [['Race again', () => { go('race', { track: this.track }); }, 'go'], [TRACKS[1 - this.track].name, () => { go('race', { track: 1 - this.track, title: TRACKS[1 - this.track].name }); }], ['Hub', () => { go('hub'); }]], { close: false }), 1600); }
   exit() { engine(null); G.camera.fov = G.camera.aspect < 1 ? 74 : 62; G.camera.updateProjectionMatrix(); }
 }
 register('race', () => new Race());

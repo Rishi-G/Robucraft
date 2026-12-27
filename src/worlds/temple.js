@@ -8,6 +8,7 @@ import { input, layout } from '../core/input.js';
 import { ui, h } from '../core/ui.js';
 import { sfx, music } from '../core/audio.js';
 import { save, earn, best } from '../core/save.js';
+import { stat, gain } from '../core/progress.js';
 const W = 46, LEN = 236, X = 23, LOW = 12, HI = 21;
 const COLS = [['red', B.red], ['blue', B.blue], ['yellow', B.yellow]];
 class Temple {
@@ -56,6 +57,6 @@ class Temple {
     if (this.got && !this.done && q.z > 228.5 && q.y > HI + 2) this.win();
     ui.hud({ left: `Relics ${this.relics}/10`, right: `${this.time.toFixed(0)}s`, center: this.got && !this.done ? `${Math.ceil(this.esc)}` : '' });
   }
-  win() { this.done = true; const rec = best('temple', +this.time.toFixed(1), true), prize = 120 + this.relics * 10; earn(prize); this.pl.canMove = false; this.pl.av.play('cheer', 3); music('hub'); sfx('win'); if (!save.owned.includes('explorer')) { save.owned.push('explorer'); } setTimeout(() => G.mode === this && ui.panel('You got out!', [h('p', { textContent: `${this.time.toFixed(0)}s, ${this.relics} of 10 relics, ${this.lives} ${this.lives === 1 ? 'retry' : 'retries'}${rec ? ' and a new best time' : ''}. You earned ${prize} bits and the Explorer outfit.` })], [['Raid it again', () => { go('temple'); }, 'go'], ['Hub', () => { go('hub'); }]], { close: false }), 2200); }
+  win() { this.done = true; const rec = best('temple', +this.time.toFixed(1), true), prize = 120 + this.relics * 10; earn(prize); gain(100); stat('clears'); this.pl.canMove = false; this.pl.av.play('cheer', 3); music('hub'); sfx('win'); if (!save.owned.includes('explorer')) { save.owned.push('explorer'); } setTimeout(() => G.mode === this && ui.panel('You got out!', [h('p', { textContent: `${this.time.toFixed(0)}s, ${this.relics} of 10 relics, ${this.lives} ${this.lives === 1 ? 'retry' : 'retries'}${rec ? ' and a new best time' : ''}. You earned ${prize} bits and the Explorer outfit.` })], [['Raid it again', () => { go('temple'); }, 'go'], ['Hub', () => { go('hub'); }]], { close: false }), 2200); }
 }
 register('temple', () => new Temple());
