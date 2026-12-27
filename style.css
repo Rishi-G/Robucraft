@@ -90,3 +90,6 @@ body:has(#boss:not([hidden])) #toasts{padding-top:calc(128px + var(--st))}
 .post{width:100%;border-radius:12px;display:block}.opts{display:grid;gap:10px}.opts .btn{width:100%}.hin{font-size:19px;font-weight:700}.panel .pthumb{border-radius:12px}
 @media(max-width:820px){.pals{position:absolute;right:calc(74px + var(--sr));top:calc(12px + var(--st));margin:0;padding:8px 12px;min-height:40px;font-size:14px;z-index:2}}
 @media(max-width:560px){#dash .prof span{display:none}#dash .prof{min-width:0;grid-template-columns:40px;padding:2px 8px}.btn.pals{right:calc(70px + var(--sr))}}
+
+.gradeui{background:none;place-items:end center}.gradeui .panel{box-shadow:0 0 0 2px rgba(255,255,255,.2)}.gradeui .panel header{padding:6px 14px}.gradeui h2{font-size:22px}.cws{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;justify-items:center}.cw{display:grid;justify-items:center;gap:4px;font-size:15px}.cwheel{width:min(100%,150px);aspect-ratio:1;height:auto;touch-action:none;cursor:pointer;border-radius:50%}.cwl{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.cwl label{display:grid;gap:2px;font-size:15px}.cwl input{width:100%;min-height:32px}
+@media(max-height:480px){.cwheel{width:84px}.gradeui .body{gap:6px;padding:8px 14px}}@media(max-width:560px){.cwl{grid-template-columns:1fr;gap:4px}.gradeui .panel{max-height:62vh}}

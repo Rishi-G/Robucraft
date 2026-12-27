@@ -6,12 +6,16 @@ import { sculpt, facePatch, BONES, REST } from './body.js';
 import { farmClay, FARM_LEGS } from './fauna.js';
 import { faceSheet, moodSprite, MOODS } from './faces.js';
 export { boxes } from './shapes.js';
-export const mat = surface();
+export const mat = surface(); mat.userData.herd = 1;
 export { surface } from './toy.js';
 export const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true }); glowMat.color.setScalar(1.45);
-export const prop = (list, glow) => { const m = new THREE.Mesh(boxes(list), glow ? glowMat : mat); m.castShadow = m.receiveShadow = !glow; return m; };
+glowMat.userData.herd = 1;
+// Two props built from the same recipe share one shape, so herd.js can draw all of them at once
+const same = new Map(); export const freshProps = () => same.clear();
+const shape = list => { if (list.length > 28) return boxes(list); const k = JSON.stringify(list); let g = same.get(k); if (!g) same.set(k, g = boxes(list)); return g; };
+export const prop = (list, glow) => { const m = new THREE.Mesh(shape(list), glow ? glowMat : mat); m.castShadow = m.receiveShadow = !glow; return m; };
 
-const blobGeo = new THREE.CircleGeometry(.5, 12).rotateX(-Math.PI / 2), blobMat = new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: .28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+const blobGeo = new THREE.CircleGeometry(.5, 12).rotateX(-Math.PI / 2), blobMat = new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: .28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); blobMat.userData.herd = 1;
 export const blob = s => { const m = new THREE.Mesh(blobGeo, blobMat); m.scale.setScalar(s); m.renderOrder = 1; return m; };
 
 export const LOOKS = {

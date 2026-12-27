@@ -7,6 +7,8 @@ import { engine as hum } from './audio.js';
 import { uni, loadTextures } from './toy.js';
 import { post, LOOKS } from './post.js';
 import { debris } from './debris.js';
+import { herd } from './herd.js';
+import { planar } from './mirror.js';
 
 export const G = { mode: null, time: 0, paused: false, camera: new THREE.PerspectiveCamera(62, 1, .1, 420), stop: 0, shake: 0 };
 let renderer, last = 0, avg = 16, ratio = 1, busy = false;
@@ -17,7 +19,7 @@ export function initEngine() {
   renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' });
   G.renderer = renderer; post.sun = sun; Object.assign(post.sw, save.fxsw); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 2.2; Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 110 }); sun.shadow.bias = -.0012; sun.shadow.normalBias = .05; setQuality(); resize(); addEventListener('resize', resize); initInput(cv); requestAnimationFrame(loop);
 }
-export function setQuality() { const m = { low: .7, medium: 1, high: 2, auto: input.touch ? (save.autoR || 1) : 1.5 }[save.quality] || 1.5; const tl = input.touch && save.quality === 'auto'; ratio = Math.min(devicePixelRatio, m); renderer.setPixelRatio(ratio); const lo = save.quality === 'low'; post.ao = !lo && save.quality !== 'medium' && !(tl && !save.autoAO); sun.castShadow = !lo; post.on = !lo; const full = !tl || save.autoFx !== 0; post.fx.r = post.fx.v = lo || !full ? 0 : 1; post.samples = save.quality === 'high' ? 4 : devicePixelRatio > 1.4 ? 2 : 4; if (input.touch && save.quality !== 'high' && sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; } resize(); }
+export function setQuality() { const m = { low: .7, medium: 1, high: 2, auto: input.touch ? (save.autoR || 1) : 1.5 }[save.quality] || 1.5; const tl = input.touch && save.quality === 'auto'; ratio = Math.min(devicePixelRatio, m); renderer.setPixelRatio(ratio); const lo = save.quality === 'low'; post.ao = !lo && save.quality !== 'medium' && !(tl && !save.autoAO); sun.castShadow = !lo; post.on = !lo; const full = !tl || save.autoFx !== 0; post.fx.r = post.fx.v = lo || !full ? 0 : 1; post.fx.p = lo || save.quality === 'medium' || tl && !save.autoP ? 0 : 1; post.user = save.grade || null; post.samples = save.quality === 'high' ? 4 : devicePixelRatio > 1.4 ? 2 : 4; if (input.touch && save.quality !== 'high' && sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; } resize(); }
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); G.camera.aspect = w / h; G.camera.fov = w < h ? 74 : 62; G.camera.updateProjectionMatrix(); }
 
 // Gradient sky drawn on one big sphere, with fog tinted to match the horizon.
@@ -44,7 +46,7 @@ export const SKIES = {
   bazaar: { top: 0xff6a8a, bot: 0xffe08a, sun: 0xffe2a0, si: 2.4, amb: 0xfff0d8, gnd: 0xffa890, ai: 1.9, dir: [-.6, .6, -.5], air: 1.1 },
   jurassic: { top: 0x12a9b8, bot: 0xd9ff9c, sun: 0xfff6b8, si: 2.3, amb: 0xf0ffe0, gnd: 0xb8d078, ai: 1.9, dir: [.5, .8, .4], wet: .25, air: 1.1 },
   orbit: { top: 0x1a0f5c, bot: 0xb03ad8, sun: 0xffd0ff, si: 1.9, amb: 0xd8c8ff, gnd: 0x8a5af0, ai: 2.1, dir: [.4, .8, -.5], stars: 1, clouds: .16, wet: .7, bloom: .65 },
-  neon: { top: 0x0a0f1c, bot: 0x6e5c44, sun: 0x9fb4e0, si: .6, amb: 0x8a9cc8, gnd: 0x5a4a38, ai: 1.7, dir: [.35, .8, -.45], clouds: 0, near: .1, wet: 1, air: .5, bloom: .85, env: .8 },
+  neon: { top: 0x0a0f1c, bot: 0x6e5c44, sun: 0x9fb4e0, si: .6, amb: 0x8a9cc8, gnd: 0x5a4a38, ai: 1.7, dir: [.35, .8, -.45], clouds: 0, near: .06, wet: 1, air: .48, bloom: .8, env: .8 },
   carnival: { top: 0x3a5cf0, bot: 0xd8f0ff, sun: 0xffffff, si: 2, amb: 0xf0f6ff, gnd: 0xc0d0ff, ai: 2, dir: [-.4, .8, -.5], wet: .3 },
 };
 // Reflections: each sky is baked once into a small environment map, so gold, ice and water mirror it.
@@ -78,11 +80,16 @@ const modes = {}; export const register = (n, f) => modes[n] = f;
 export async function go(name, params = {}) {
   if (busy) return; busy = true; hooks.leave?.(); hum(null); ui.closeAll(); await ui.fade(true, params.title); 
   try {
-    G.mode?.exit?.(); post.mirror = null; G.mode?.world?.dispose(); G.mode?.scene?.traverse(o => { if (o.isSprite || o.isMesh) o.material?.map?.dispose?.(); if (o.isMesh && o.geometry && !o.isInstancedMesh && o !== sky) o.geometry.dispose(); });
+    G.mode?.exit?.(); if (post.mirror) { post.mirror.dispose?.(); post.mirror = null; } herd.clear(); hooks.fresh?.(); G.mode?.world?.dispose(); G.mode?.scene?.traverse(o => { if (o.isSprite || o.isMesh) o.material?.map?.dispose?.(); if (o.isMesh && o.geometry && !o.isInstancedMesh && o !== sky) o.geometry.dispose(); });
     ui.reset(); input.clear(); input.enabled = true; input.wantLock = false; layout([]); G.paused = false; G.stop = 0; G.shake = 0; document.exitPointerLock?.();
-    const m = modes[name](); m.name = name; await m.enter(params); G.mode = m; document.body.dataset.mode = name; hooks.placed?.(name, params, m); m.update(1 / 60);
+    const m = modes[name](); m.name = name; await m.enter(params); G.mode = m; document.body.dataset.mode = name; hooks.placed?.(name, params, m); seaMirror(m); m.update(1 / 60);
   } catch (e) { console.error(e); busy = false; ui.toast('That world failed to load. Going back to the hub.'); if (name !== 'hub') { await ui.fade(false); return go('hub'); } }
   busy = false; ui.fade(false);
+}
+// Water gets a real mirror when some of it is in view and the device can afford a second drawing of the scene
+function seaMirror(m) {
+  let w = null; m.scene?.traverse(o => { if (o.userData.sea) w = o; }); if (!w || post.mirror) return; const y = w.position.y, H = m.H && ((x, z) => m.H(x, z)), d = new THREE.Vector3(); let n = 0, see = false;
+  post.mirror = planar({ y, u: w.userData.sea, hide: () => [w], size: () => input.touch ? .4 : .5, when: c => { if (!post.fx.p || c.position.y - y > 70) return false; if (!H) return true; if (n++ % 12 === 0) { see = false; c.getWorldDirection(d); const a0 = Math.atan2(d.x, d.z); for (let a = -2; a < 3 && !see; a++) for (const r of [4, 9, 16, 26, 40, 60, 85]) { const h = H(c.position.x + Math.sin(a0 + a * .3) * r, c.position.z + Math.cos(a0 + a * .3) * r); if (h < y) { see = true; break; } if (h > c.position.y + r * .25) break; } } return see; } });
 }
 export function tick(dt) {
   if (!G.mode || busy) return; pollInput(dt);
@@ -91,14 +98,14 @@ export function tick(dt) {
     sky.position.copy(G.camera.position); if (G.shake > 0) { G.shake = Math.max(0, G.shake - dt * 2.4); const s = G.shake * .35; G.camera.position.x += (Math.random() - .5) * s; G.camera.position.y += (Math.random() - .5) * s; } voxelMats[1].color.setScalar(1.35 + Math.sin(G.time * 2.5) * .07); }
   endInput();
 }
-export const render = () => G.mode && post.render(renderer, G.mode.scene, G.camera);
+export const render = () => G.mode && (herd.prepare(G.mode.scene), 1) && post.render(renderer, G.mode.scene, G.camera);
 function loop(t) {
   requestAnimationFrame(loop); const raw = t - last; last = t; if (G.manual) return; if (raw > 0 && raw < 200) avg += (raw - avg) * .02;
   // Auto quality: lower the resolution when frames run long, raise it again when there is room.
   if (save.quality === 'auto' && G.mode && !busy && t - (loop.q || 0) > 1100) {
     loop.q = t; const max = Math.min(devicePixelRatio, input.touch ? 1.35 : 1.5), slow = avg > 21, room = avg < 17.2; loop.ok = room ? (loop.ok || 0) + 1 : 0; let r = ratio;
-    if (slow) { loop.fail = (loop.fail || 0) + 1; if (post.fx.r || post.fx.v) { if (post.ao && input.touch) { post.ao = false; save.autoAO = 0; } else if (post.fx.r) post.fx.r = 0; else { post.fx.v = 0; save.autoFx = 0; } } else if (post.ao) { post.ao = false; save.autoAO = 0; } else if (ratio > .82) r = Math.max(.8, ratio - .18); else if (post.samples > 0) post.samples = 0; else if (ratio > .62) r = Math.max(.6, ratio - .1); else if (avg > 28 && sun.castShadow) sun.castShadow = false; else if (avg > 32) post.on = false; }
-    else if (loop.ok > 5 && (loop.fail || 0) < 6) { loop.ok = 0; if (ratio < max - .02) r = Math.min(max, ratio + .1); else if (post.on && !post.fx.v) { post.fx.v = 1; save.autoFx = 1; } else if (post.on && !post.fx.r) post.fx.r = 1; else if (!post.ao && post.on && post.samples) { post.ao = true; save.autoAO = 1; } }
+    if (slow) { loop.fail = (loop.fail || 0) + 1; if (post.fx.p && G.mode.name !== 'neon') { post.fx.p = 0; save.autoP = 0; } else if (post.fx.r || post.fx.v) { if (post.ao && input.touch) { post.ao = false; save.autoAO = 0; } else if (post.fx.r) post.fx.r = 0; else { post.fx.v = 0; save.autoFx = 0; } } else if (post.ao) { post.ao = false; save.autoAO = 0; } else if (ratio > .82) r = Math.max(.8, ratio - .18); else if (post.samples > 0) post.samples = 0; else if (ratio > .62) r = Math.max(.6, ratio - .1); else if (avg > 28 && sun.castShadow) sun.castShadow = false; else if (avg > 32) post.on = false; }
+    else if (loop.ok > 5 && (loop.fail || 0) < 6) { loop.ok = 0; if (ratio < max - .02) r = Math.min(max, ratio + .1); else if (post.on && !post.fx.v) { post.fx.v = 1; save.autoFx = 1; } else if (post.on && !post.fx.r) post.fx.r = 1; else if (!post.ao && post.on && post.samples) { post.ao = true; save.autoAO = 1; } else if (post.ao && !post.fx.p) { post.fx.p = 1; save.autoP = 1; } }
     if (Math.abs(r - ratio) > .01) { ratio = r; save.autoR = +r.toFixed(2); renderer.setPixelRatio(r); resize(); }
   }
   { const f = Math.min(raw / 1000, .05) || .016, e = loop.e = (loop.e ?? f) + (f - (loop.e ?? f)) * .3; loop.debt = (loop.debt || 0) + f - e; const d = Math.max(.004, Math.min(.05, e + loop.debt * .1)); loop.debt -= d - e; tick(d); } if (!G.hide) render();

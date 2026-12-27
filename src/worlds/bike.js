@@ -9,6 +9,7 @@ import { save, earn, best } from '../core/save.js';
 import { hash } from '../core/voxel.js';
 import { stat, gain } from '../core/progress.js';
 import { surface, TX } from '../core/toy.js';
+import { grassField, litter } from '../core/nature.js';
 const SEG = 48, STEP = 4, AHEAD = 6, HW = 7, LANES = [-5, -1.7, 1.7, 5];
 const X = s => Math.sin(s * .0042) * 60 * Math.min(1, s / 300) + Math.sin(s * .011) * 14 * Math.min(1, s / 300), Y = s => (Math.sin(s * .009) * 5 + Math.sin(s * .021) * 2) * Math.min(1, Math.max(0, s - 60) / 200);
 const ZONES = [{ n: 'Green Valley', sky: 'day', g: 0x74c365, r: 0x44465a }, { n: 'Amber Desert', sky: 'sunset', g: 0xe6c27e, r: 0x4d4654 }, { n: 'Snow Pass', sky: 'frost', g: 0xeef5ff, r: 0x4a5a78 }, { n: 'Neon Night', sky: 'night', g: 0x2f3a68, r: 0x23233a }], ZL = 1400;
@@ -32,7 +33,7 @@ class Bike {
     if (k % 2 === 0) add(k * SEG, HW + 1.4, [[.2, 5, .2, 0, 2.5, 0, 0x59647a], [1.6, .2, .2, -.7, 5, 0, 0x59647a], [.6, .14, .4, -1.3, 4.86, 0, 0xffe6a0]]);
     if (k > 3 && k % 5 === 0) { g.ramp = { s: k * SEG + 20, l: LANES[Math.floor(hash(k, 9) * 4)] }; const y0 = Y(g.ramp.s), x0 = X(g.ramp.s); for (let i = 0; i < 8; i++) L.push([3, .25 + i * .24, .9, x0 + g.ramp.l, y0 + .12 + i * .12, g.ramp.s - 3.5 + i * .9, i % 2 ? 0xff9a2e : 0xfff3dc]); }
     g.coins = []; if (k > 2 && k % 5 !== 0 && hash(k, 4) > .35) { const l = LANES[Math.floor(hash(k, 5) * 4)]; for (let i = 0; i < 5; i++) { const s = k * SEG + 8 + i * 5, m = prop([[.6, .6, .14, 0, 0, 0, 0xffc933]], 1); m.position.set(X(s) + l, Y(s) + .9, s); g.add(m); g.coins.push({ m, s, l }); } }
-    g.add(prop(L)); this.scene.add(g); return g;
+    g.add(prop(L)); if (zi < 3) { const a = [], b = []; for (let i = 0; i < 260; i++) { const s = (k + hash(k, i, 6)) * SEG, l = (hash(k, i, 7) > .5 ? 1 : -1) * (HW + 1 + hash(k, i, 8) ** 2 * 26), x = X(s) + l, y = Y(s) - Math.max(0, (Math.abs(l) - HW) * .108); (zi === 0 && i % 6 ? a : b).push([x, y - .04, s, .6 + hash(k, i, 9) * (zi === 0 && i % 6 ? .8 : 2)]); } if (a.length) g.add(grassField(a, 0x5cb83a, 0xe8ff8a)); g.add(litter(zi === 0 ? 'flower' : 'pebble', zi === 0 ? b : b.slice(0, 120), zi === 0 ? [0xffffff, 0xffc02e, 0xff5f97] : zi === 1 ? [0xc8a068, 0xa8784a] : [0xc0d0e8, 0xe8f0ff])); } this.scene.add(g); return g;
   }
   focus() { return this.b.position; }
   crash() { if (this.inv > 0) return; this.lives--; this.inv = 2.6; this.v = 8; this.combo = 1; sfx('crash'); shake(1); const p = this.b.position; fx.burst(p.x, p.y + 1, p.z, 0xff9a2e, 40, { v: 8, up: 8 }); if (this.lives <= 0) this.end(); else ui.toast(`${this.lives} ${this.lives === 1 ? 'life' : 'lives'} left`); }

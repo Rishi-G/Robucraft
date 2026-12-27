@@ -1,24 +1,26 @@
 // Water with moving ripples, and swaying grass, each drawn in one call.
 import * as THREE from 'three';
-import { uni, TX } from './toy.js';
+import { uni, TX, surface } from './toy.js';
+import { mirrorUniforms } from './mirror.js';
 export function water(size, len, color, y, o = {}) {
-  const deep = new THREE.Color(color).multiplyScalar(o.deep ?? .5), m = new THREE.MeshStandardMaterial({ color, roughness: o.lava ? .8 : .07, metalness: 0, transparent: !!o.alpha, opacity: o.alpha || 1, envMapIntensity: 1.25 });
-  m.onBeforeCompile = s => { s.uniforms.t = uni.t; s.uniforms.tD = uni.tD; s.uniforms.tA = uni.tA; s.uniforms.deep = { value: deep };
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 wP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nwP=(modelMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nprecision highp sampler2DArray;uniform float t;uniform vec3 deep;uniform sampler2DArray tD,tA;varying vec3 wP;vec2 rip(){vec2 a=texture(tD,vec3(wP.xz*.045+vec2(t*.012,t*.02),9.)).xy+texture(tD,vec3(wP.zx*.08-vec2(t*.021,t*.013),9.)).xy-1.;return a;}')
+  const mu = mirrorUniforms(), sea = !o.lava && !o.alpha, deep = new THREE.Color(color).multiplyScalar(o.deep ?? .5), m = new THREE.MeshStandardMaterial({ color, roughness: o.lava ? .8 : .07, metalness: 0, transparent: !!o.alpha, opacity: o.alpha || 1, envMapIntensity: 1.25 });
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, mu); s.uniforms.t = uni.t; s.uniforms.tD = uni.tD; s.uniforms.tA = uni.tA; s.uniforms.deep = { value: deep };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 wP;varying vec4 vM;uniform mat4 mm;').replace('#include <begin_vertex>', '#include <begin_vertex>\nwP=(modelMatrix*vec4(position,1.)).xyz;vM=mm*vec4(wP,1.);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nprecision highp sampler2DArray;uniform float t,mo;uniform sampler2D mr;varying vec4 vM;uniform vec3 deep;uniform sampler2DArray tD,tA;varying vec3 wP;vec2 rip(){vec2 a=texture(tD,vec3(wP.xz*.045+vec2(t*.012,t*.02),9.)).xy+texture(tD,vec3(wP.zx*.08-vec2(t*.021,t*.013),9.)).xy-1.;return a;}')
       .replace('#include <color_fragment>', o.lava ? `#include <color_fragment>
       {vec2 w=rip();vec3 k=texture(tA,vec3(wP.xz*.07+w*.6+vec2(0.,t*.012),22.)).rgb;float h=smoothstep(.36,.18,k.r);diffuseColor.rgb=mix(vec3(.1,.025,.02),diffuseColor.rgb,h*.4);}` : `#include <color_fragment>
       {vec2 w=rip();float f=texture(tA,vec3(wP.xz*.06+w*.7+t*.006,10.)).b;float c=smoothstep(.62,.95,f+length(w)*.5);diffuseColor.rgb=mix(deep,diffuseColor.rgb,.55+w.x*1.3+w.y);diffuseColor.rgb+=c*vec3(.35,.42,.42);}`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{vec2 w=rip();normal=normalize(normal+(viewMatrix*vec4(w.x*1.1,0.,w.y*1.1,0.)).xyz);}')
-      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+      .replace('#include <opaque_fragment>', `${sea ? `if(mo>.5){vec2 w=rip();float D=length(vViewPosition),ff=pow(1.-saturate(dot(normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz),normalize(vViewPosition))),3.);vec2 p=vM.xy/vM.w,of=w*vec2(.07,.12)*(.35+.65*smoothstep(0.,14.,D))*smoothstep(260.,20.,D);vec3 m=vec3(0.);for(int i=0;i<4;i++)m+=min(texture2D(mr,p+of*(.7+float(i)*.22)+vec2(0.,(float(i)-1.5)*.0022)).rgb,vec3(5.));outgoingLight=mix(outgoingLight,m*.25,.16+.7*ff);}` : ''}
+      #include <opaque_fragment>`).replace('#include <dithering_fragment>', `#include <dithering_fragment>
       ${o.lava || o.alpha ? '' : `{ float ff = pow(1. - saturate(dot(normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz), normalize(vViewPosition))), 3.); float rk = .1 + .75 * ff;
       #ifdef USE_FOG
       rk *= 1. - smoothstep(fogNear, fogFar, vFogDepth) * .7;
       #endif
-      gl_FragColor.a = 1. - rk; }`}`)
+      gl_FragColor.a = mo > .5 ? 1. : 1. - rk; }`}`)
       .replace('#include <emissivemap_fragment>', o.lava ? `#include <emissivemap_fragment>
       {vec2 w=rip();vec3 k=texture(tA,vec3(wP.xz*.07+w*.6+vec2(0.,t*.012),22.)).rgb;float h=smoothstep(.4,.16,k.r);totalEmissiveRadiance+=vec3(2.6,.62,.06)*h*(1.+.25*sin(t*1.7+wP.x*.3));}` : '#include <emissivemap_fragment>'); };
-  m.customProgramCacheKey = () => 'water' + (o.lava ? 1 : o.alpha ? 2 : 0); const w = new THREE.Mesh(new THREE.PlaneGeometry(size, len).rotateX(-Math.PI / 2), m); w.position.y = y; w.receiveShadow = true; return w;
+  m.customProgramCacheKey = () => 'water' + (o.lava ? 1 : o.alpha ? 2 : 0); const w = new THREE.Mesh(new THREE.PlaneGeometry(size, len).rotateX(-Math.PI / 2), m); w.position.y = y; w.receiveShadow = true; if (sea) w.userData.sea = mu; return w;
 }
 // spots: [x, y, z, size]
 export function grassField(spots, color, tip = 0xd8ff8a) {
@@ -28,6 +30,15 @@ export function grassField(spots, color, tip = 0xd8ff8a) {
       vH=position.y;vec3 ip=instanceMatrix[3].xyz;float k=position.y*position.y*2.6;transformed.x+=k*(sin(t*1.9+ip.x*.6+ip.z*.4)*.17+sin(t*4.1+ip.z)*.05);transformed.z+=k*cos(t*1.5+ip.z*.5)*.12;vec2 aw=ip.xz-who.xz;float dd=length(aw);float ps=smoothstep(1.5,.2,dd)*step(abs(ip.y-who.y),1.6);transformed.xz+=normalize(aw+.001)*ps*position.y*1.3;transformed.y*=1.-ps*.5;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vH;uniform vec3 tip;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=.5+vH*1.35;diffuseColor.rgb=mix(diffuseColor.rgb,tip,smoothstep(.3,.75,vH)*.35);'); }; m.customProgramCacheKey = () => 'grass';
   const im = new THREE.InstancedMesh(g, m, spots.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), U = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3(); spots.forEach(([x, y, z, s = 1], i) => { M.compose(P.set(x, y, z), Q.setFromAxisAngle(U, x * 7 + z * 3), S.set(s, s * (.8 + (i * 37 % 10) * .05), s)); im.setMatrixAt(i, M); }); im.receiveShadow = true; im.computeBoundingSphere(); return im;
+}
+// Small things on the ground, thousands of copies in one draw call per kind. spots: [x, y, z, size]
+const LIT = {
+  pebble: () => { const g = new THREE.IcosahedronGeometry(.16, 0), P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setY(i, P.getY(i) * .55); g.computeVertexNormals(); return [g, TX.stone]; },
+  flower: () => { const p = [], n = [], k = [], q = (x, y, z, c) => { p.push(x, y, z); n.push(0, 1, 0); k.push(...c); }, st = [.12, .32, .08], w = [1, 1, 1], y = [1, .62, .1]; for (const a of [0, 1.57]) { const c = Math.cos(a) * .016, s = Math.sin(a) * .016; q(-c, 0, -s, st); q(c, 0, s, st); q(0, .34, 0, st); } for (let i = 0; i < 5; i++) { const a = i * 1.2566, b = a + .5, c = a - .5; q(0, .34, 0, w); q(Math.cos(b) * .1, .38, Math.sin(b) * .1, w); q(Math.cos(a) * .19, .36, Math.sin(a) * .19, w); q(0, .34, 0, w); q(Math.cos(a) * .19, .36, Math.sin(a) * .19, w); q(Math.cos(c) * .1, .38, Math.sin(c) * .1, w); } for (let i = 0; i < 4; i++) { const a = i * 1.57, b = a + 1.57; q(0, .41, 0, y); q(Math.cos(b) * .05, .375, Math.sin(b) * .05, y); q(Math.cos(a) * .05, .375, Math.sin(a) * .05, y); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(k, 3)); return [g, TX.plain]; },
+};
+let litMat; export function litter(kind, spots, colors, cast = false) {
+  const [g, tex] = LIT[kind](), c = new THREE.Color(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), U = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3(); g.setAttribute('aT', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(tex), 1)); if (!g.attributes.color) g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); litMat ||= surface({ side: THREE.DoubleSide });
+  const im = new THREE.InstancedMesh(g, litMat, spots.length); spots.forEach(([x, y, z, s = 1], i) => { im.setMatrixAt(i, M.compose(P.set(x, y, z), Q.setFromAxisAngle(U, i * 2.4), S.set(s, s * (.8 + (i * 13 % 10) * .05), s))); im.setColorAt(i, c.setHex(colors[i % colors.length])); }); im.receiveShadow = true; im.castShadow = cast; im.computeBoundingSphere(); return im;
 }
 uni.who = { value: new THREE.Vector3(0, -99, 0) };
 // Foliage made of thousands of small leaf sprays that face the viewer but are lit as one round crown.

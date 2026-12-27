@@ -7,7 +7,9 @@ TX.turf = 40; // dirt with grass hanging over the top edge
 //            plain grass dirt stone sand wood bark leaf brick snow ice metal gold pave marb fabr skin hair tile waff frost asph crus crys scal plas pan rubb
 const SCALE = [.7, .42, .4, .3, .3, .5, .6, .5, .5, .3, .26, .5, .9, .3, .3, 1.5, 1.6, 1.5, .5, .46, .34, .5, .3, .5, .5, .4, .42, 1.2], BUMP = [.4, 1.1, 1, 1.1, .8, .9, 1.2, 1.2, 1, .7, .6, .8, .5, 1.1, .5, .6, .3, .9, 1.1, 1, .9, .8, 1.2, .9, 1, .8, .9, .8], GLOSS = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, .75, .2, .3, .08, .5, 0, 0, 0, .3, 0, 0, .05, 0, .5, 0, 0, .15, 0], SOAK = [0, 0, .25, .35, 0, .3, 0, 0, .3, 0, 0, .5, .4, .8, .9, 0, 0, 0, .7, 0, 0, 1, 0, .2, 0, 0, .6, .3], METAL = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, .75, .92, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, .1, 0, 0, .35, 0];
 const arr = (n, a) => `const float ${n}[28]=float[28](${a.map(v => v.toFixed(3)).join(',')});`;
-export const uni = { t: { value: 0 }, tA: { value: null }, tD: { value: null }, wind: { value: 1 }, wet: { value: 0 } };
+export const uni = { t: { value: 0 }, tA: { value: null }, tD: { value: null }, wind: { value: 1 }, wet: { value: 0 }, nl: { value: null }, nk: { value: 0 } };
+// City light: warm lamps worked out from the street grid (66 m), and neon baked into a map seen from above (880 m across).
+export const CITY = `uniform sampler2D nl;uniform float nk;vec3 lamps(vec3 w,vec3 n){vec2 c=w.xz-floor(w.xz/66.+.5)*66.;vec3 s=vec3(0.);for(int k=0;k<4;k++){vec2 q=k<2?c:c.yx;float sd=(k&1)==0?1.:-1.;vec3 d=vec3(sd*6.6-q.x,6.9-w.y,sign(q.y+.0001)*22.-q.y);if(k>1)d=d.zyx;float r=dot(d,d);s+=max(dot(n,d)/sqrt(r),0.)*46./(r+9.);}return s*vec3(1.,.66,.3);}vec3 neon(vec3 w,vec3 n){return texture2D(nl,(w.xz+n.xz*2.4)/880.+.5).rgb*exp(-max(w.y-9.,0.)*.1);}`;
 const blank = v => { const t = new THREE.DataArrayTexture(new Uint8Array(28 * 4).fill(v), 1, 1, 28); t.needsUpdate = true; return t; }; uni.tA.value = blank(128); uni.tD.value = blank(128);
 async function strip(url, srgb, max) {
   const im = new Image(); im.src = url; await im.decode(); const N = im.width, n = im.height / N, cv = document.createElement('canvas'); cv.width = N; cv.height = N; const x = cv.getContext('2d', { willReadFrequently: true }), d = new Uint8Array(N * N * 4 * n);
@@ -19,18 +21,22 @@ export async function loadTextures(base, aniso = 4) { try { const [a, d] = await
 export function surface(o = {}, kind = 'prop') { // kind: 'prop' (object space) or 'voxel' (world space with block edges)
   const vox = kind === 'voxel', ter = kind === 'terrain', m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 1, ...o });
   m.onBeforeCompile = s => {
-    s.uniforms.tA = uni.tA; s.uniforms.tD = uni.tD; s.uniforms.wet = uni.wet;
+    s.uniforms.tA = uni.tA; s.uniforms.tD = uni.tD; s.uniforms.wet = uni.wet; s.uniforms.nl = uni.nl; s.uniforms.nk = uni.nk;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aT; attribute vec4 aW; varying vec4 vW; flat varying float vT; varying vec3 vP,vN0,vX,vY,vZ;').replace('#include <begin_vertex>', `#include <begin_vertex>
       vT = aT; vW = aW; vP = position; vN0 = normal; mat3 mm = mat3(1.);
       #ifdef USE_INSTANCING
-      mm = mat3(instanceMatrix); vP *= length(mm[0]); vP += instanceMatrix[3].xyz * .37; mm[0]=normalize(mm[0]); mm[1]=normalize(mm[1]); mm[2]=normalize(mm[2]);
+      mm = mat3(instanceMatrix); 
+      #ifndef HERD
+      vP *= length(mm[0]); vP += instanceMatrix[3].xyz * .37;
+      #endif
+      mm[0]=normalize(mm[0]); mm[1]=normalize(mm[1]); mm[2]=normalize(mm[2]);
       #endif
       #ifdef USE_SKINNING
       mm = mat3(bindMatrixInverse) * mat3(skinWeight.x * boneMatX + skinWeight.y * boneMatY) * mat3(bindMatrix);
       #endif
       vX = normalMatrix * (mm * vec3(1.,0.,0.)); vY = normalMatrix * (mm * vec3(0.,1.,0.)); vZ = normalMatrix * (mm * vec3(0.,0.,1.));`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      precision highp sampler2DArray; uniform sampler2DArray tA,tD; varying vec4 vW; flat varying float vT; varying vec3 vP,vN0,vX,vY,vZ; ${arr('SC', SCALE)}${arr('BM', BUMP)}${arr('MT', METAL)}${arr('GL', GLOSS)}${arr('SK', SOAK)}uniform float wet; float gG, gWet, gCoat;
+      precision highp sampler2DArray; ${CITY} uniform sampler2DArray tA,tD; varying vec4 vW; flat varying float vT; varying vec3 vP,vN0,vX,vY,vZ; ${arr('SC', SCALE)}${arr('BM', BUMP)}${arr('MT', METAL)}${arr('GL', GLOSS)}${arr('SK', SOAK)}uniform float wet; float gG, gWet, gCoat;
       vec3 gD; vec3 gT, gB; float gM; float gBump; float upF;`)
       .replace('#include <color_fragment>', ter ? `#include <color_fragment>
       { gT = vX; gB = vZ; gM = 0.; gBump = 1.; vec2 uv = vP.xz; vec4 w = vW; vec3 col = vec3(0.); gD = vec3(0.); float sum = 0.; vec2 st = abs(vN0.x) > abs(vN0.z) ? vec2(vP.z, -vP.y) : vec2(vP.x, -vP.y);
@@ -59,6 +65,7 @@ export function surface(o = {}, kind = 'prop') { // kind: 'prop' (object space) 
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { vec2 nn = (gD.xy * 2. - 1.) * gBump; nn *= 1. - max(gWet, gCoat * .9) * .92; normal = normalize(normal + gT * nn.x + gB * nn.y); }`)
       .replace('#include <opaque_fragment>', `{ float rf = pow(1. - saturate(dot(normal, normalize(vViewPosition))), 3.); outgoingLight += diffuseColor.rgb * rf * .55; }
+      if (nk > 0.) { vec3 wq = cameraPosition - (vec4(vViewPosition, 0.) * viewMatrix).xyz, wn = normalize((vec4(normal, 0.) * viewMatrix).xyz); outgoingLight += diffuseColor.rgb * (lamps(wq, wn) * .5 + neon(wq, wn) * 1.15 * nk) + (.015 + .07 * pow(1. - saturate(dot(normal, normalize(vViewPosition))), 3.)) * neon(wq, wn) * (gCoat > .5 ? 3. : 1.); }
       #if defined(USE_ENVMAP) && defined(STANDARD)
       if (gCoat > .5) { vec3 V = normalize(vViewPosition); float ff = pow(1. - saturate(dot(normal, V)), 4.); outgoingLight += getIBLRadiance(V, normal, .06) * (.07 + ff * .75) * gCoat; }
       #endif
