@@ -1,26 +1,59 @@
-// The toy look: rounded shapes, a soft sheen on the edges, and a small bevel on every block.
+// Surfaces. Every shape in the game is textured here without needing UVs: the shader projects one of the
+// 28 baked textures (colour, bumps, roughness) onto each face, so blocks, characters and props all share it.
 import * as THREE from 'three';
-export const uni = { rim: { value: new THREE.Color(0xffffff) }, t: { value: 0 } };
-export function toyify(m, bevel = false) {
+export const TX = {}; 'plain grass dirt stone sand wood bark leaves brick snow ice metal gold paving marble fabric skin hair tiles waffle frosting asphalt crust crystal scales plaster panel rubber'.split(' ').forEach((n, i) => TX[n] = i);
+TX.turf = 40; // dirt with grass hanging over the top edge
+//            plain grass dirt stone sand wood bark leaf brick snow ice metal gold pave marb fabr skin hair tile waff frost asph crus crys scal plas pan rubb
+const SCALE = [.7, .42, .4, .3, .3, .5, .6, .5, .5, .3, .26, .5, .9, .3, .3, 1.5, 1.6, 1.5, .5, .46, .34, .5, .3, .5, .5, .4, .42, 1.2], BUMP = [.4, 1.1, 1, 1.1, .8, .9, 1.2, 1.2, 1, .7, .6, .8, .5, 1.1, .5, .6, .3, .9, 1.1, 1, .9, .8, 1.2, .9, 1, .8, .9, .8], METAL = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, .75, .92, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, .1, 0, 0, .35, 0];
+const arr = (n, a) => `const float ${n}[28]=float[28](${a.map(v => v.toFixed(3)).join(',')});`;
+export const uni = { t: { value: 0 }, tA: { value: null }, tD: { value: null }, wind: { value: 1 } };
+const blank = v => { const t = new THREE.DataArrayTexture(new Uint8Array(28 * 4).fill(v), 1, 1, 28); t.needsUpdate = true; return t; }; uni.tA.value = blank(128); uni.tD.value = blank(128);
+async function strip(url, srgb, max) {
+  const im = new Image(); im.src = url; await im.decode(); const N = im.width, n = im.height / N, cv = document.createElement('canvas'); cv.width = N; cv.height = N; const x = cv.getContext('2d', { willReadFrequently: true }), d = new Uint8Array(N * N * 4 * n);
+  for (let i = 0; i < n; i++) { x.drawImage(im, 0, i * N, N, N, 0, 0, N, N); d.set(x.getImageData(0, 0, N, N).data, i * N * N * 4); }
+  const t = new THREE.DataArrayTexture(d, N, N, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = max; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; return t;
+}
+export async function loadTextures(base, aniso = 4) { try { const [a, d] = await Promise.all([strip(new URL('assets/tex/color.jpg', base), 0, aniso), strip(new URL('assets/tex/detail.jpg', base), 0, aniso)]); uni.tA.value = a; uni.tD.value = d; } catch (e) { console.warn('Textures did not load, using flat colours', e); } }
+
+export function surface(o = {}, kind = 'prop') { // kind: 'prop' (object space) or 'voxel' (world space with block edges)
+  const vox = kind === 'voxel', m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 1, ...o });
   m.onBeforeCompile = s => {
-    s.uniforms.rimC = uni.rim;
-    if (bevel) { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vNW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position; vNW = normal;'); }
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 rimC;' + (bevel ? 'varying vec3 vW; varying vec3 vNW;' : ''))
-      .replace('#include <opaque_fragment>', `${bevel ? `
-        vec3 bf = abs(fract(vW) - .5); vec3 an = abs(vNW); bf *= 1. - an; float be = max(bf.x, max(bf.y, bf.z)); float bw = fwidth(be) * 1.2 + .012;
-        float bl = smoothstep(.5 - .05 - bw, .5 - .02, be) * (1. - smoothstep(18., 46., length(vViewPosition))); outgoingLight *= 1. - bl * .07; outgoingLight += smoothstep(.40 - bw, .44, be) * (1. - bl) * .035 * (1. - smoothstep(14., 34., length(vViewPosition)));` : `
-        float rf = pow(1. - abs(dot(normalize(normal), normalize(vViewPosition))), 2.6); outgoingLight += rimC * rf * .34;
-        vec3 hv = normalize(normalize(vViewPosition) + vec3(.25, .8, .35)); outgoingLight += vec3(pow(max(dot(normalize(normal), hv), 0.), 46.) * .22);`}
-        #include <opaque_fragment>`);
+    s.uniforms.tA = uni.tA; s.uniforms.tD = uni.tD;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aT; flat varying float vT; varying vec3 vP,vN0,vX,vY,vZ;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      vT = aT; vP = position; vN0 = normal; mat3 mm = mat3(1.);
+      #ifdef USE_INSTANCING
+      mm = mat3(instanceMatrix); vP *= length(mm[0]); vP += instanceMatrix[3].xyz * .37; mm[0]=normalize(mm[0]); mm[1]=normalize(mm[1]); mm[2]=normalize(mm[2]);
+      #endif
+      vX = normalMatrix * (mm * vec3(1.,0.,0.)); vY = normalMatrix * (mm * vec3(0.,1.,0.)); vZ = normalMatrix * (mm * vec3(0.,0.,1.));`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      precision highp sampler2DArray; uniform sampler2DArray tA,tD; flat varying float vT; varying vec3 vP,vN0,vX,vY,vZ; ${arr('SC', SCALE)}${arr('BM', BUMP)}${arr('MT', METAL)}
+      vec3 gD; vec3 gT, gB; float gM; float gBump;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      { vec3 an = abs(vN0); int L = int(vT + .5); vec3 dx = dFdx(vP), dy = dFdy(vP); vec2 uv, ux, uy;
+        if (an.y > max(an.x, an.z)) { uv = vP.xz; ux = dx.xz; uy = dy.xz; gT = vX; gB = vZ; } else if (an.x > an.z) { uv = vec2(vP.z, -vP.y); ux = vec2(dx.z, -dx.y); uy = vec2(dy.z, -dy.y); gT = vZ; gB = -vY; } else { uv = vec2(vP.x, -vP.y); ux = vec2(dx.x, -dx.y); uy = vec2(dy.x, -dy.y); gT = vX; gB = -vY; }
+        if (L == 40) { L = 2; float fr = fract(vP.y); float lip = .62 + .2 * sin(uv.x * 9.) * sin(uv.x * 4.3 + vP.x + vP.z) + .1 * sin(uv.x * 23.); if (fr > lip) { L = 1; diffuseColor.rgb = vec3(.155,.6,.1) * (.75 + fr * .3) * (dot(diffuseColor.rgb, vec3(.33)) / .19); } else diffuseColor.rgb *= smoothstep(-.02, .16, lip - fr) * .45 + .55; }
+        float sc = SC[L]; vec3 q = vec3(uv * sc, float(L)); vec3 a = textureGrad(tA, q, ux * sc, uy * sc).rgb * 2.; gD = textureGrad(tD, q, ux * sc, uy * sc).rgb; gM = MT[L]; gBump = BM[L];
+        float mac = textureLod(tA, vec3(uv * .031, 9.), 2.).r * 2. - .95; diffuseColor.rgb *= a * (1. + mac * .9);
+        ${vox ? `vec3 bf = abs(fract(vP) - .5) * (1. - an); float be = max(bf.x, max(bf.y, bf.z)); float far = 1. - smoothstep(16., 44., length(vViewPosition)); if (L > 2 && L != 4 && L != 9 && L != 7) diffuseColor.rgb *= 1. - smoothstep(.465, .5, be) * .3 * far;` : ''} }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * clamp(gD.b, .06, 1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = max(metalness, gM);')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { vec2 nn = (gD.xy * 2. - 1.) * gBump; normal = normalize(normal + gT * nn.x + gB * nn.y); }`)
+      .replace('#include <opaque_fragment>', `{ float rf = pow(1. - saturate(dot(normal, normalize(vViewPosition))), 3.); outgoingLight += diffuseColor.rgb * rf * .55; }
+      #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => bevel ? 'toyb' : 'toy'; return m;
+  m.customProgramCacheKey = () => 'surf-' + kind; return m;
 }
 const T = new THREE.BoxGeometry(1, 1, 1, 3, 3, 3), TP = T.attributes.position.array, TI = T.index.array, PLAIN = new THREE.BoxGeometry(1, 1, 1), PP = PLAIN.attributes.position.array, PN = PLAIN.attributes.normal.array, PI_ = PLAIN.index.array;
-// Appends one box to the arrays. Anything big enough to notice gets rounded corners.
-export function pushBox(o, w, h, d, x, y, z, c, round = true) {
-  const m = Math.min(w, h, d), b = o.p.length / 3, H = [w / 2, h / 2, d / 2], O = [x, y, z];
-  if (!round || m < .1) { for (let i = 0; i < PP.length; i += 3) { for (let a = 0; a < 3; a++) { o.p.push(O[a] + PP[i + a] * 2 * H[a]); o.n.push(PN[i + a]); } o.k.push(c.r, c.g, c.b); } for (const i of PI_) o.ix.push(i + b); return; }
+// Picks a believable surface from the paint colour when a shape does not name one
+const memo = new Map(), GOLD = new Set([0xffc933, 0xffc02e, 0xffb01f, 0xffd860, 0xc98a12]); export function guess(hex) {
+  if (memo.has(hex)) return memo.get(hex); const r = (hex >> 16) / 255, g = (hex >> 8 & 255) / 255, b = (hex & 255) / 255, M = Math.max(r, g, b), m = Math.min(r, g, b), l = (M + m) / 2, d = M - m, s = d ? d / (1 - Math.abs(2 * l - 1) || 1) : 0; let h = d ? (M === r ? ((g - b) / d + 6) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60 : 0;
+  let k = TX.plain; if (GOLD.has(hex)) k = TX.gold; else if (d < .13) k = l > .9 ? TX.plaster : l < .24 ? TX.rubber : l > .6 && b > r ? TX.metal : TX.stone; else if (h > 12 && h < 42 && l < .6 && s < .72) k = l < .36 ? TX.bark : TX.wood; else if (h > 78 && h < 165 && l < .66) k = TX.leaves; else if (l > .84) k = TX.plaster; memo.set(hex, k); return k;
+}
+export function pushBox(o, w, h, d, x, y, z, c, tex = 0, round = true) {
+  const m = Math.min(w, h, d), b = o.p.length / 3, H = [w / 2, h / 2, d / 2], O = [x, y, z], put = () => { o.k.push(c.r, c.g, c.b); o.t.push(tex); };
+  if (!round || m < .1) { for (let i = 0; i < PP.length; i += 3) { for (let a = 0; a < 3; a++) { o.p.push(O[a] + PP[i + a] * 2 * H[a]); o.n.push(PN[i + a]); } put(); } for (const i of PI_) o.ix.push(i + b); return; }
   const r = Math.min(m * .27, .32), q = [0, 0, 0], e = [0, 0, 0];
-  for (let i = 0; i < TP.length; i += 3) { for (let a = 0; a < 3; a++) { const v = TP[i + a], s = Math.sign(v); q[a] = s * (H[a] - r); e[a] = Math.abs(v) > .4 ? s : 0; } const l = Math.hypot(...e); for (let a = 0; a < 3; a++) { o.p.push(O[a] + q[a] + e[a] / l * r); o.n.push(e[a] / l); } o.k.push(c.r, c.g, c.b); }
+  for (let i = 0; i < TP.length; i += 3) { for (let a = 0; a < 3; a++) { const v = TP[i + a], s = Math.sign(v); q[a] = s * (H[a] - r); e[a] = Math.abs(v) > .4 ? s : 0; } const l = Math.hypot(...e); for (let a = 0; a < 3; a++) { o.p.push(O[a] + q[a] + e[a] / l * r); o.n.push(e[a] / l); } put(); }
   for (const i of TI) o.ix.push(i + b);
 }
+export const tagTex = (g, t) => { g.setAttribute('aT', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(t), 1)); return g; };

@@ -1,7 +1,7 @@
 // Voxel world: flat-coloured blocks, baked ambient occlusion, 16x16 chunks.
 // No textures and no shadow maps, so it stays quick on phones and old laptops.
 import * as THREE from 'three';
-import { toyify } from './toy.js';
+import { surface, TX } from './toy.js';
 
 const D = (name, color, o = {}) => ({ name, color, ...o });
 export const BLOCKS = [
@@ -36,18 +36,20 @@ export const fbm = (x, z, s = 0) => noise2(x, z, s) * .6 + noise2(x * 2.1, z * 2
 // dir, corners, and the light each side gets
 const F = [
   { d: [0, 1, 0], s: 1, c: [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]] },
-  { d: [0, -1, 0], s: .72, c: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]] },
+  { d: [0, -1, 0], s: .8, c: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]] },
   { d: [1, 0, 0], s: .92, c: [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]] },
   { d: [-1, 0, 0], s: .9, c: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]] },
   { d: [0, 0, 1], s: .96, c: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]] },
   { d: [0, 0, -1], s: .86, c: [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]] },
 ];
-const AO = [.62, .77, .89, 1], C = 16;
+const AO = [.5, .7, .86, 1], C = 16;
 
+// Which texture each block wears: [top, sides]
+const FT = BLOCKS.map(b => { if (!b) return null; const n = b.name, m = { Grass: ['grass', 'turf'], Dirt: 'dirt', Stone: 'stone', Sand: 'sand', Water: 'ice', Log: 'bark', Leaves: 'leaves', Planks: 'wood', Brick: 'brick', Snow: 'snow', Ice: 'ice', Lava: 'crust', Gold: 'gold', Glass: 'plain', 'Dark stone': 'paving', Obsidian: 'crust', Crystal: 'crystal', Lamp: 'plain', Marble: 'marble', Path: 'paving', Vines: 'leaves', Blossom: 'leaves', Rune: 'panel', White: 'plaster', Black: 'metal', Red: 'tiles', Blue: 'tiles', Purple: 'panel', Yellow: 'plaster', Orange: 'leaves', Green: 'leaves', Pink: 'frosting' }[n] || 'plain'; return [].concat(m, m).slice(0, 2).map(k => TX[k]); });
 export const voxelMats = {
-  0: toyify(new THREE.MeshLambertMaterial({ vertexColors: true }), true),
+  0: surface({}, 'voxel'),
   1: new THREE.MeshBasicMaterial({ vertexColors: true }),
-  2: new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: .68, depthWrite: false }),
+  2: surface({ transparent: true, opacity: .72, depthWrite: false }, 'voxel'),
 };
 
 export class VoxelWorld {
@@ -80,7 +82,7 @@ export class VoxelWorld {
   flush(max = 3) { for (const k of this.dirty) { if (max-- <= 0) break; this.dirty.delete(k); this.mesh(k); } }
   mesh(k) {
     const old = this.chunks.get(k); if (old) for (const m of old) { this.group.remove(m); m.geometry.dispose(); }
-    const X0 = (k % this.cx) * C, Z0 = Math.floor(k / this.cx) * C, out = [0, 1, 2].map(() => ({ p: [], n: [], c: [], ix: [] }));
+    const X0 = (k % this.cx) * C, Z0 = Math.floor(k / this.cx) * C, out = [0, 1, 2].map(() => ({ p: [], n: [], c: [], ix: [], t: [] }));
     const g = (x, y, z) => OPAQUE[this.get(x, y, z)];
     for (let z = Z0; z < Math.min(Z0 + C, this.sz); z++) for (let x = X0; x < Math.min(X0 + C, this.sx); x++) for (let y = 0; y < this.sy; y++) {
       const id = this.data[this.i(x, y, z)]; if (!id) continue;
@@ -99,7 +101,7 @@ export class VoxelWorld {
             a = s1 && s2 ? 0 : 3 - s1 - s2 - g(nx + t1[0] + t2[0], ny + t1[1] + t2[1], nz + t1[2] + t2[2]);
           }
           ao.push(a); const l = AO[a] * jit * (kind === 1 ? .8 + s * .25 : s);
-          o.p.push(x + q[0], y + (liq && q[1] ? .86 : q[1]), z + q[2]); o.n.push(d[0], d[1], d[2]); o.c.push(rgb[0] * l, rgb[1] * l, rgb[2] * l);
+          o.p.push(x + q[0], y + (liq && q[1] ? .86 : q[1]), z + q[2]); o.n.push(d[0], d[1], d[2]); o.c.push(rgb[0] * l, rgb[1] * l, rgb[2] * l); o.t.push(FT[id][f === 0 ? 0 : 1]);
         }
         if (ao[0] + ao[2] > ao[1] + ao[3]) o.ix.push(base, base + 1, base + 2, base, base + 2, base + 3);
         else o.ix.push(base + 1, base + 2, base + 3, base + 1, base + 3, base);
@@ -109,7 +111,7 @@ export class VoxelWorld {
     out.forEach((o, kind) => {
       if (!o.ix.length) return; const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(o.n, 3));
-      geo.setAttribute('color', new THREE.Float32BufferAttribute(o.c, 3)); geo.setIndex(o.ix); geo.computeBoundingSphere();
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(o.c, 3)); geo.setAttribute('aT', new THREE.Float32BufferAttribute(o.t, 1)); geo.setIndex(o.ix); geo.computeBoundingSphere();
       const m = new THREE.Mesh(geo, voxelMats[kind]); m.matrixAutoUpdate = false; if (kind === 0) m.castShadow = m.receiveShadow = true; this.group.add(m); ms.push(m);
     });
     this.chunks.set(k, ms);

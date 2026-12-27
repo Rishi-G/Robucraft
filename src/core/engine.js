@@ -4,7 +4,9 @@ import { input, initInput, pollInput, endInput, layout } from './input.js';
 import { ui } from './ui.js';
 import { voxelMats } from './voxel.js';
 import { engine as hum } from './audio.js';
-import { uni } from './toy.js';
+import { uni, loadTextures } from './toy.js';
+import { post } from './post.js';
+import './nature.js';
 
 export const G = { mode: null, time: 0, paused: false, camera: new THREE.PerspectiveCamera(62, 1, .1, 420), stop: 0, shake: 0 };
 let renderer, last = 0, avg = 16, ratio = 1, busy = false;
@@ -12,10 +14,10 @@ const sun = new THREE.DirectionalLight(0xffffff, 2), amb = new THREE.HemisphereL
 
 export function initEngine() {
   const cv = document.getElementById('game');
-  renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: devicePixelRatio < 2, powerPreference: 'high-performance' });
-  G.renderer = renderer; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 110 }); sun.shadow.bias = -.0012; sun.shadow.normalBias = .05; setQuality(); resize(); addEventListener('resize', resize); initInput(cv); requestAnimationFrame(loop);
+  renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' });
+  G.renderer = renderer; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 2.2; Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 110 }); sun.shadow.bias = -.0012; sun.shadow.normalBias = .05; setQuality(); resize(); addEventListener('resize', resize); initInput(cv); requestAnimationFrame(loop);
 }
-export function setQuality() { const m = { low: .7, medium: 1, high: 2, auto: 1.5 }[save.quality] || 1.5; ratio = Math.min(devicePixelRatio, m); renderer.setPixelRatio(ratio); sun.castShadow = save.quality !== 'low'; resize(); }
+export function setQuality() { const m = { low: .7, medium: 1, high: 2, auto: 1.5 }[save.quality] || 1.5; ratio = Math.min(devicePixelRatio, m); renderer.setPixelRatio(ratio); const lo = save.quality === 'low'; sun.castShadow = !lo; post.on = !lo; post.samples = save.quality === 'high' ? 4 : devicePixelRatio > 1.4 ? 2 : 4; resize(); }
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); G.camera.aspect = w / h; G.camera.fov = w < h ? 74 : 62; G.camera.updateProjectionMatrix(); }
 
 // Gradient sky drawn on one big sphere, with fog tinted to match the horizon.
@@ -43,9 +45,15 @@ export const SKIES = {
   orbit: { top: 0x1a0f5c, bot: 0xb03ad8, sun: 0xffd0ff, si: 1.9, amb: 0xd8c8ff, gnd: 0x8a5af0, ai: 2.1, dir: [.4, .8, -.5], stars: 1 },
   carnival: { top: 0x3a5cf0, bot: 0xd8f0ff, sun: 0xffffff, si: 2, amb: 0xf0f6ff, gnd: 0xc0d0ff, ai: 2, dir: [-.4, .8, -.5] },
 };
+// Reflections: each sky is baked once into a small environment map, so gold, ice and water mirror it.
+const envs = {}, envScene = new THREE.Scene(); let pm; function envFor(name, s) {
+  if (envs[name]) return envs[name]; pm ||= new THREE.PMREMGenerator(renderer); envScene.clear(); const g = new THREE.SphereGeometry(20, 24, 16), k = [], P = g.attributes.position, a = new THREE.Color(s.top), b = new THREE.Color(s.bot), d = new THREE.Color(s.gnd), S = new THREE.Vector3(...s.dir).normalize(), v = new THREE.Vector3(), q = new THREE.Color(), sc = new THREE.Color(s.sun);
+  for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).normalize(); if (v.y >= 0) q.copy(b).lerp(a, Math.min(1, v.y * 1.6)); else q.copy(b).lerp(d, Math.min(1, -v.y * 4)); const h = Math.max(0, v.dot(S)); q.r += sc.r * h ** 24 * 5; q.g += sc.g * h ** 24 * 5; q.b += sc.b * h ** 24 * 5; k.push(q.r, q.g, q.b); } g.setAttribute('color', new THREE.Float32BufferAttribute(k, 3)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })); envScene.add(m); const rt = pm.fromScene(envScene, .02); g.dispose(); return envs[name] = rt.texture;
+}
+export const textures = () => loadTextures(document.baseURI, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
 export function setSky(scene, name = 'day', far = 150) {
-  const s = SKIES[name] || SKIES.day; skyMat.uniforms.top.value.setHex(s.top); skyMat.uniforms.bot.value.setHex(s.bot); skyMat.uniforms.sunC.value.setHex(s.sun); skyMat.uniforms.dir.value.set(...s.dir); skyMat.uniforms.stars.value = s.stars || 0; skyMat.uniforms.clouds.value = s.clouds ?? (s.stars ? 0 : 1); uni.rim.value.setHex(s.bot).lerp(new THREE.Color(0xffffff), .35);
-  scene.add(sky, sun, sun.target, amb); sun.color.setHex(s.sun); sun.intensity = s.si; sunDir.set(...s.dir).normalize(); sun.position.copy(sunDir).multiplyScalar(52); sun.target.position.set(0, 0, 0); amb.color.setHex(s.amb); amb.groundColor.setHex(s.gnd); amb.intensity = s.ai; scene.fog = new THREE.Fog(s.bot, far * .35, far);
+  const s = SKIES[name] || SKIES.day; skyMat.uniforms.top.value.setHex(s.top); skyMat.uniforms.bot.value.setHex(s.bot); skyMat.uniforms.sunC.value.setHex(s.sun); skyMat.uniforms.dir.value.set(...s.dir); skyMat.uniforms.stars.value = s.stars || 0; skyMat.uniforms.clouds.value = s.clouds ?? (s.stars ? 0 : 1); scene.environment = envFor(name, s); scene.environmentIntensity = s.env ?? .5;
+  scene.add(sky, sun, sun.target, amb); sun.color.setHex(s.sun); sun.intensity = s.si * .98; sunDir.set(...s.dir).normalize(); sun.position.copy(sunDir).multiplyScalar(52); sun.target.position.set(0, 0, 0); amb.color.setHex(s.amb); amb.groundColor.setHex(s.gnd); amb.intensity = s.ai * .3; scene.fog = new THREE.Fog(s.bot, far * .35, far);
 }
 
 // Little cubes for every hit, splash and sparkle, in a single draw call.
@@ -74,14 +82,14 @@ export async function go(name, params = {}) {
 export function tick(dt) {
   if (!G.mode || busy) return; pollInput(dt);
   if (input.hit('pause') && !ui.modal) ui.pause();
-  if (!G.paused) { let d = dt; if (G.stop > 0) { G.stop -= dt; d = dt * .06; } G.time += d; uni.t.value = G.time; G.mode.update(d); if (sun.castShadow) { const f = G.mode.focus?.() || G.mode.pl?.pos || G.camera.position; sun.target.position.set(Math.round(f.x), Math.round(f.y), Math.round(f.z)); sun.position.copy(sunDir).multiplyScalar(52).add(sun.target.position); } fx.update(d); G.mode.world?.flush(2);
-    sky.position.copy(G.camera.position); if (G.shake > 0) { G.shake = Math.max(0, G.shake - dt * 2.4); const s = G.shake * .35; G.camera.position.x += (Math.random() - .5) * s; G.camera.position.y += (Math.random() - .5) * s; } voxelMats[1].color.setScalar(1 + Math.sin(G.time * 2.5) * .07); }
+  if (!G.paused) { let d = dt; if (G.stop > 0) { G.stop -= dt; d = dt * .06; } G.time += d; uni.t.value = G.time; const wp = G.mode.pl?.pos; if (wp) uni.who.value.copy(wp); G.mode.update(d); if (sun.castShadow) { const f = G.mode.focus?.() || G.mode.pl?.pos || G.camera.position; sun.target.position.set(Math.round(f.x), Math.round(f.y), Math.round(f.z)); sun.position.copy(sunDir).multiplyScalar(52).add(sun.target.position); } fx.update(d); G.mode.world?.flush(2);
+    sky.position.copy(G.camera.position); if (G.shake > 0) { G.shake = Math.max(0, G.shake - dt * 2.4); const s = G.shake * .35; G.camera.position.x += (Math.random() - .5) * s; G.camera.position.y += (Math.random() - .5) * s; } voxelMats[1].color.setScalar(1.35 + Math.sin(G.time * 2.5) * .07); }
   endInput();
 }
-export const render = () => G.mode && renderer.render(G.mode.scene, G.camera);
+export const render = () => G.mode && post.render(renderer, G.mode.scene, G.camera);
 function loop(t) {
   requestAnimationFrame(loop); const raw = t - last; last = t; if (G.manual) return; if (raw > 0 && raw < 200) avg += (raw - avg) * .02;
   // Auto quality: lower the resolution when frames run long, raise it again when there is room.
-  if (save.quality === 'auto' && G.mode && t - (loop.q || 0) > 2500) { loop.q = t; const max = Math.min(devicePixelRatio, 1.5), r = avg > 24 ? Math.max(.6, ratio - .2) : avg < 17.5 ? Math.min(max, ratio + .1) : ratio; if (avg > 25 && ratio <= 1.01 && sun.castShadow) { sun.castShadow = false; } if (Math.abs(r - ratio) > .01) { ratio = r; renderer.setPixelRatio(r); } }
+  if (save.quality === 'auto' && G.mode && t - (loop.q || 0) > 2500) { loop.q = t; const max = Math.min(devicePixelRatio, 1.5), r = avg > 24 ? Math.max(.6, ratio - .2) : avg < 17.5 ? Math.min(max, ratio + .1) : ratio; if (avg > 26 && ratio <= 1.01) { if (post.samples > 0 && post.on) { post.samples = 0; } else if (sun.castShadow) sun.castShadow = false; else post.on = false; } if (Math.abs(r - ratio) > .01) { ratio = r; renderer.setPixelRatio(r); } }
   tick(Math.min(raw / 1000, .05) || .016); render();
 }

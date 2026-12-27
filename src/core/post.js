@@ -1,0 +1,20 @@
+// Finishing pass: bloom for anything bright, gentle film curve, richer colour and a soft vignette.
+import * as THREE from 'three';
+const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); quad.frustumCulled = false; scene.add(quad);
+const vs = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', mk = (fs, un) => new THREE.ShaderMaterial({ vertexShader: vs, fragmentShader: 'varying vec2 u;' + fs, uniforms: un, depthTest: false, depthWrite: false, toneMapped: false });
+const down = mk('uniform sampler2D t;uniform vec2 px;uniform float first;void main(){vec3 c=texture2D(t,u).rgb*4.;c+=texture2D(t,u+px*vec2(1.,1.)).rgb+texture2D(t,u+px*vec2(-1.,1.)).rgb+texture2D(t,u+px*vec2(1.,-1.)).rgb+texture2D(t,u-px).rgb;c/=8.;if(first>.5){c=min(c,vec3(8.));float l=max(c.r,max(c.g,c.b));c*=smoothstep(1.15,2.1,l);}gl_FragColor=vec4(c,1.);}', { t: { value: null }, px: { value: new THREE.Vector2() }, first: { value: 0 } });
+const up = mk('uniform sampler2D t,b;uniform vec2 px;void main(){vec3 c=vec3(0.);c+=texture2D(t,u+px*vec2(-1.,0.)).rgb+texture2D(t,u+px*vec2(1.,0.)).rgb+texture2D(t,u+px*vec2(0.,1.)).rgb+texture2D(t,u+px*vec2(0.,-1.)).rgb;c+=2.*(texture2D(t,u+px*.5).rgb+texture2D(t,u-px*.5).rgb+texture2D(t,u+px*vec2(.5,-.5)).rgb+texture2D(t,u+px*vec2(-.5,.5)).rgb);gl_FragColor=vec4(c/12.+texture2D(b,u).rgb,1.);}', { t: { value: null }, b: { value: null }, px: { value: new THREE.Vector2() } });
+export const GRADE = `vec3 grade(vec3 c){c*=1.04;vec3 k=max(c-.6,0.);c=min(c,vec3(.6))+k/(1.+k*1.9);float l=dot(c,vec3(.25,.65,.1));c=mix(vec3(l),c,1.16);c=max(c,0.);return c;}`;
+const fin = mk(GRADE + `uniform sampler2D t,b;uniform float sp,asp,fl;uniform vec3 fc;void main(){vec2 q=u-.5;float r=length(q*vec2(asp,1.));vec3 c=texture2D(t,u).rgb;if(sp>.01){vec2 d=q*sp*.05*smoothstep(.12,.7,length(q));for(int i=1;i<6;i++)c+=texture2D(t,u-d*float(i)*.32).rgb;c/=6.;}
+  c+=texture2D(b,u).rgb*.5;c=grade(c);c*=1.-smoothstep(.45,1.25,r)*.3;c=mix(c,fc,fl);gl_FragColor=vec4(c,1.);
+  #include <colorspace_fragment>
+  }`, { t: { value: null }, b: { value: null }, sp: { value: 0 }, asp: { value: 1 }, fl: { value: 0 }, fc: { value: new THREE.Color(1, 1, 1) } });
+export const post = { on: true, speed: 0, flash: 0, flashColor: fin.uniforms.fc.value, main: null, lv: [], w: 0, h: 0, samples: 4,
+  size(w, h) { w = Math.max(2, w | 0); h = Math.max(2, h | 0); if (this.main && w === this.w && h === this.h && this.main.samples === this.samples) return; this.w = w; this.h = h; this.main?.dispose(); this.lv.forEach(r => r.dispose()); const o = { type: THREE.HalfFloatType, depthBuffer: false }; this.main = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.samples }); this.lv = []; for (let i = 0; i < 4; i++) { w = Math.max(2, w >> 1); h = Math.max(2, h >> 1); if (!i) { w = Math.max(2, w >> 1); h = Math.max(2, h >> 1); } this.lv.push(new THREE.WebGLRenderTarget(w, h, o), new THREE.WebGLRenderTarget(w, h, o)); } },
+  pass(r, m, to) { quad.material = m; r.setRenderTarget(to); r.render(scene, cam); },
+  render(r, s, c) {
+    if (!this.on) { r.setRenderTarget(null); r.render(s, c); return; } const z = r.getDrawingBufferSize(new THREE.Vector2()); this.size(z.x, z.y); r.setRenderTarget(this.main); r.render(s, c); const L = this.lv; let src = this.main;
+    for (let i = 0; i < 4; i++) { down.uniforms.t.value = src.texture; down.uniforms.px.value.set(1 / src.width, 1 / src.height); down.uniforms.first.value = i ? 0 : 1; this.pass(r, down, L[i * 2]); src = L[i * 2]; }
+    for (let i = 2; i >= 0; i--) { up.uniforms.t.value = src.texture; up.uniforms.b.value = L[i * 2].texture; up.uniforms.px.value.set(1.4 / src.width, 1.4 / src.height); this.pass(r, up, L[i * 2 + 1]); src = L[i * 2 + 1]; }
+    fin.uniforms.t.value = this.main.texture; fin.uniforms.b.value = src.texture; fin.uniforms.sp.value = this.speed; fin.uniforms.asp.value = z.x / z.y; fin.uniforms.fl.value = this.flash; this.pass(r, fin, null);
+  } };

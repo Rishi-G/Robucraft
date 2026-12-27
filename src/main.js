@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { G, initEngine, go, tick, render, setQuality, setSky, fx, shake } from './core/engine.js';
+import { G, textures, initEngine, go, tick, render, setQuality, setSky, fx, shake } from './core/engine.js';
 import { ui, h } from './core/ui.js';
 import { input } from './core/input.js';
 import { save, persist } from './core/save.js';
@@ -53,7 +53,7 @@ function codePanel() { const t = h('textarea', { rows: 5, placeholder: 'Paste a 
 
 // Outfit pictures are rendered once with the game's own renderer
 const pics = {}; function pic(k) {
-  if (pics[k]) return pics[k]; const n = 160, rt = new THREE.WebGLRenderTarget(n, n, { samples: 4 }), s = new THREE.Scene(), a = new Avatar(k), cam = new THREE.PerspectiveCamera(28, 1, .1, 20), l = new THREE.DirectionalLight(0xffffff, 2.4); l.position.set(1, 2, 3); s.add(a.group, l, new THREE.AmbientLight(0xffffff, 1.4)); a.shadow.visible = false; a.group.rotation.y = .5; cam.position.set(0, 1.5, 5); cam.lookAt(0, 1.05, 0); a.update(.01, { wave: k === 'rookie' });
+  if (pics[k]) return pics[k]; const n = 160, rt = new THREE.WebGLRenderTarget(n, n, { samples: 4 }), s = new THREE.Scene(), a = new Avatar(k), cam = new THREE.PerspectiveCamera(28, 1, .1, 20), l = new THREE.DirectionalLight(0xffffff, 2.4); l.position.set(1, 2, 3); s.add(a.group, l, new THREE.AmbientLight(0xffffff, 1.6)); s.environment = G.mode?.scene?.environment || null; a.shadow.visible = false; a.group.rotation.y = .5; cam.position.set(0, 1.5, 5); cam.lookAt(0, 1.05, 0); a.update(.01, { wave: k === 'rookie' });
   const r = G.renderer, buf = new Uint8Array(n * n * 4), ca = r.getClearAlpha(); r.setClearAlpha(0); r.setRenderTarget(rt); r.clear(); r.render(s, cam); r.readRenderTargetPixels(rt, 0, 0, n, n, buf); r.setRenderTarget(null); r.setClearAlpha(ca); rt.dispose(); const c = h('canvas', { width: n, height: n }), x = c.getContext('2d'), d = x.createImageData(n, n); for (let y = 0; y < n; y++) for (let i = 0; i < n; i++) { const p = ((n - 1 - y) * n + i) * 4, q = (y * n + i) * 4; for (let j = 0; j < 3; j++) d.data[q + j] = 255 * (buf[p + j] / 255) ** (1 / 2.2); d.data[q + 3] = buf[p + 3]; } x.putImageData(d, 0, 0); return pics[k] = c.toDataURL();
 }
 const PRICE = { rookie: 0, rudra: 0, explorer: 150, racer: 150, ninja: 250, robot: 300, astronaut: 400, dino: 500, royal: 900 }, NAME = { rookie: 'Rookie', rudra: 'Rudra', explorer: 'Explorer', racer: 'Racer', ninja: 'Ninja', robot: 'Robot', astronaut: 'Astronaut', dino: 'Dino', royal: 'Royal' };
@@ -78,6 +78,7 @@ function title() {
 async function boot() {
   if (input.touch) document.body.classList.add('touch');
   try { initEngine(); } catch (e) { console.error(e); document.getElementById('fadetitle').textContent = 'Robucraft'; document.querySelector('#fade span').textContent = 'This device or browser has WebGL turned off, so the 3D game can\'t start.'; return; }
+  await textures();
   const m = location.hash.match(/^#w=(.+)/s); if (m) { try { const s = await fromCode(m[1]); history.replaceState(null, '', location.pathname + location.search); await go('create', { spec: s, title: s.name }); return; } catch { history.replaceState(null, '', location.pathname + location.search); setTimeout(() => ui.toast('That world link is incomplete, so here is the hub.'), 900); } }
   await go('hub', { title: true }); if (G.mode?.title) title();
 }
