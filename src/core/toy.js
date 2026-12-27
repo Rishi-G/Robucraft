@@ -16,19 +16,24 @@ async function strip(url, srgb, max) {
 export async function loadTextures(base, aniso = 4) { try { const [a, d] = await Promise.all([strip(new URL('assets/tex/color.jpg', base), 0, aniso), strip(new URL('assets/tex/detail.jpg', base), 0, aniso)]); uni.tA.value = a; uni.tD.value = d; } catch (e) { console.warn('Textures did not load, using flat colours', e); } }
 
 export function surface(o = {}, kind = 'prop') { // kind: 'prop' (object space) or 'voxel' (world space with block edges)
-  const vox = kind === 'voxel', m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 1, ...o });
+  const vox = kind === 'voxel', ter = kind === 'terrain', m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 1, ...o });
   m.onBeforeCompile = s => {
     s.uniforms.tA = uni.tA; s.uniforms.tD = uni.tD;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aT; flat varying float vT; varying vec3 vP,vN0,vX,vY,vZ;').replace('#include <begin_vertex>', `#include <begin_vertex>
-      vT = aT; vP = position; vN0 = normal; mat3 mm = mat3(1.);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aT; attribute vec4 aW; varying vec4 vW; flat varying float vT; varying vec3 vP,vN0,vX,vY,vZ;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      vT = aT; vW = aW; vP = position; vN0 = normal; mat3 mm = mat3(1.);
       #ifdef USE_INSTANCING
       mm = mat3(instanceMatrix); vP *= length(mm[0]); vP += instanceMatrix[3].xyz * .37; mm[0]=normalize(mm[0]); mm[1]=normalize(mm[1]); mm[2]=normalize(mm[2]);
       #endif
       vX = normalMatrix * (mm * vec3(1.,0.,0.)); vY = normalMatrix * (mm * vec3(0.,1.,0.)); vZ = normalMatrix * (mm * vec3(0.,0.,1.));`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      precision highp sampler2DArray; uniform sampler2DArray tA,tD; flat varying float vT; varying vec3 vP,vN0,vX,vY,vZ; ${arr('SC', SCALE)}${arr('BM', BUMP)}${arr('MT', METAL)}
+      precision highp sampler2DArray; uniform sampler2DArray tA,tD; varying vec4 vW; flat varying float vT; varying vec3 vP,vN0,vX,vY,vZ; ${arr('SC', SCALE)}${arr('BM', BUMP)}${arr('MT', METAL)}
       vec3 gD; vec3 gT, gB; float gM; float gBump;`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
+      .replace('#include <color_fragment>', ter ? `#include <color_fragment>
+      { gT = vX; gB = vZ; gM = 0.; gBump = 1.; vec2 uv = vP.xz; vec4 w = vW; vec3 col = vec3(0.); gD = vec3(0.); float sum = 0.; vec2 st = abs(vN0.x) > abs(vN0.z) ? vec2(vP.z, -vP.y) : vec2(vP.x, -vP.y);
+        float brk = textureLod(tA, vec3(uv * .11, 2.), 1.).g * 2. - .9; w = clamp((w - .5) * 2.2 + .5 + (w * (1. - w)) * brk * 6., 0., 1.);
+        #define LAY(k, L, U, T) if (w[k] > .02) { vec3 q = vec3((U) * SC[L], float(L)); col += w[k] * texture(tA, q).rgb * 2. * T; vec3 d = texture(tD, q).rgb; d.xy = mix(vec2(.5), d.xy, BM[L]); gD += w[k] * d; sum += w[k]; }
+        LAY(0, 1, uv, vec3(.17,.58,.1)) LAY(1, 4, uv, vec3(.86,.68,.36)) LAY(2, 3, (vN0.y < .75 ? st : uv), vec3(.42,.38,.4)) LAY(3, 13, uv, vec3(.66,.52,.36))
+        col /= max(sum, .01); gD /= max(sum, .01); float mac = textureLod(tA, vec3(uv * .017, 9.), 2.).r * 2. - .95; float mc2 = textureLod(tA, vec3(uv * .006 + .3, 2.), 1.).g * 2. - .9; col = mix(col, col * vec3(1.35,1.12,.6), clamp(w.x * mc2 * 1.5, 0., .7)); diffuseColor.rgb = diffuseColor.r * col * (1. + mac * 1.2); }` : `#include <color_fragment>
       { vec3 an = abs(vN0); int L = int(vT + .5); vec3 dx = dFdx(vP), dy = dFdy(vP); vec2 uv, ux, uy;
         if (an.y > max(an.x, an.z)) { uv = vP.xz; ux = dx.xz; uy = dy.xz; gT = vX; gB = vZ; } else if (an.x > an.z) { uv = vec2(vP.z, -vP.y); ux = vec2(dx.z, -dx.y); uy = vec2(dy.z, -dy.y); gT = vZ; gB = -vY; } else { uv = vec2(vP.x, -vP.y); ux = vec2(dx.x, -dx.y); uy = vec2(dy.x, -dy.y); gT = vX; gB = -vY; }
         if (L == 40) { L = 2; float fr = fract(vP.y); float lip = .62 + .2 * sin(uv.x * 9.) * sin(uv.x * 4.3 + vP.x + vP.z) + .1 * sin(uv.x * 23.); if (fr > lip) { L = 1; diffuseColor.rgb = vec3(.155,.6,.1) * (.75 + fr * .3) * (dot(diffuseColor.rgb, vec3(.33)) / .19); } else diffuseColor.rgb *= smoothstep(-.02, .16, lip - fr) * .45 + .55; }
@@ -51,8 +56,8 @@ const memo = new Map(), GOLD = new Set([0xffc933, 0xffc02e, 0xffb01f, 0xffd860, 
 }
 export function pushBox(o, w, h, d, x, y, z, c, tex = 0, round = true) {
   const m = Math.min(w, h, d), b = o.p.length / 3, H = [w / 2, h / 2, d / 2], O = [x, y, z], put = () => { o.k.push(c.r, c.g, c.b); o.t.push(tex); };
-  if (!round || m < .1) { for (let i = 0; i < PP.length; i += 3) { for (let a = 0; a < 3; a++) { o.p.push(O[a] + PP[i + a] * 2 * H[a]); o.n.push(PN[i + a]); } put(); } for (const i of PI_) o.ix.push(i + b); return; }
-  const r = Math.min(m * .27, .32), q = [0, 0, 0], e = [0, 0, 0];
+  if (!round || m < .19) { for (let i = 0; i < PP.length; i += 3) { for (let a = 0; a < 3; a++) { o.p.push(O[a] + PP[i + a] * 2 * H[a]); o.n.push(PN[i + a]); } put(); } for (const i of PI_) o.ix.push(i + b); return; }
+  const r = Math.min(m * (typeof round === 'number' ? round : .27), .5), q = [0, 0, 0], e = [0, 0, 0];
   for (let i = 0; i < TP.length; i += 3) { for (let a = 0; a < 3; a++) { const v = TP[i + a], s = Math.sign(v); q[a] = s * (H[a] - r); e[a] = Math.abs(v) > .4 ? s : 0; } const l = Math.hypot(...e); for (let a = 0; a < 3; a++) { o.p.push(O[a] + q[a] + e[a] / l * r); o.n.push(e[a] / l); } put(); }
   for (const i of TI) o.ix.push(i + b);
 }

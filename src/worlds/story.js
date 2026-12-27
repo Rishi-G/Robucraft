@@ -8,6 +8,8 @@ import { input, layout } from '../core/input.js';
 import { ui } from '../core/ui.js';
 import { sfx, music } from '../core/audio.js';
 import { save, persist, earn } from '../core/save.js';
+import { debris, smoke } from '../core/debris.js';
+import { TX } from '../core/toy.js';
 import { stat, gain } from '../core/progress.js';
 
 export const CHAPTERS = [
@@ -75,7 +77,7 @@ class Foe {
   warn(r, at) { if (this.ring) { this.m.scene.remove(this.ring); this.ring = null; } if (r) { this.ring = new THREE.Mesh(discGeo, warnMat); this.ring.scale.setScalar(r); this.ring.position.copy(at || this.pos); this.ring.position.y = this.m.ground(this.ring.position) + .06; this.ring.renderOrder = 2; this.m.scene.add(this.ring); } }
   update(dt) {
     const m = this.m, p = this.pos, pl = m.pl.pos, b = this.body;
-    if (this.dead != null) { this.dead -= dt; this.av.update(dt); if (this.dead <= 0) { m.scene.remove(this.av.group); this.gone = true; fx.burst(p.x, p.y + .5, p.z, m.c.hue, 16, { up: 6 }); } return; }
+    if (this.dead != null) { this.dead -= dt; this.av.update(dt); if (this.dead <= 0) { m.scene.remove(this.av.group); this.gone = true; fx.burst(p.x, p.y + .5, p.z, m.c.hue, 16, { up: 6 }); debris.shatter(p.x, p.y + .5, p.z, this.s, this.s, this.s, this.av.look.shirt, TX.stone, this.boss ? 22 : 7, 0, 0, 6); } return; }
     if (this.burn > 0) { this.burn -= dt; this.hp -= dt * 9; if (Math.random() < dt * 14) fx.burst(p.x, p.y + this.s, p.z, 0xff8a30, 1, { v: 1, up: 4 }); if (this.hp <= 0) { this.hp = .1; this.hurt(1); return; } }
     this.slow -= dt; this.stun -= dt; this.cd -= dt; this.t -= dt; const sl = this.slow > 0 ? .45 : 1, dx = pl.x - p.x, dz = pl.z - p.z, d = Math.hypot(dx, dz) || 1, to = Math.atan2(dx, dz); let vx = 0, vz = 0;
     if (this.stun <= 0) this.boss ? this.brain(dt, d, dx, dz, to) : this.ai(dt, d, dx, dz, to);
@@ -94,7 +96,7 @@ class Foe {
     } else if (this.st === 'wind') {
       this.face = angle(this.face, to, this.t > .2 ? .12 : 0);
       if (this.t <= 0) { this.st = 'rec'; this.t = .5; this.cd = 1.4 + Math.random() * 1.4;
-        if (this.kind === 'caster') { this.av.play('cast', .4); m.shoot(this.pos, dx, dz, d, 1.2); } else if (this.kind === 'brute') { this.av.play('slam', .3); this.warn(false); shake(.5); sfx('heavy'); fx.burst(this.pos.x, this.pos.y + .2, this.pos.z, 0xcfc4b0, 18, { v: 8, up: 4 }); if (d < 3.6) m.damage(20, this.pos); }
+        if (this.kind === 'caster') { this.av.play('cast', .4); m.shoot(this.pos, dx, dz, d, 1.2); } else if (this.kind === 'brute') { this.av.play('slam', .3); this.warn(false); shake(.5); sfx('heavy'); fx.burst(this.pos.x, this.pos.y + .2, this.pos.z, 0xcfc4b0, 18, { v: 8, up: 4 }); smoke(this.pos.x, this.pos.y + .3, this.pos.z, 0xd8cbb4, 8, { s: 2, v: 4 }); if (d < 3.6) m.damage(20, this.pos); }
         else { this.av.play('slash1', .28); sfx('swing'); if (d < 2.5) m.damage(9 + m.n * 2, this.pos); } }
     } else if (this.st === 'rec' && this.t <= 0) this.st = 'chase';
   }
@@ -106,7 +108,7 @@ class Foe {
       if (d > 8 ? r < .5 : r < .22) { this.st = 'aim'; this.t = .75; this.av.play('wind', .75); this.av.hit(0xff5040, .75); }
       else if (r < .5 || (d > 6 && r < .8)) { this.st = 'volley'; this.t = .8; this.av.play('wind', .8); this.shots = 2 + ph; }
       else { this.st = 'wind'; this.t = .95 - ph * .12; this.av.play('wind', this.t); this.warn(6, p); }
-    } else if (this.st === 'wind' && this.t <= 0) { this.warn(false); this.av.play('slam', .35); shake(1); sfx('heavy'); fx.burst(p.x, p.y + .3, p.z, m.c.hue, 30, { v: 11, up: 6 }); if (d < 6.2 && m.pl.body.grounded || d < 3.5) m.damage(24, p); if (ph) m.wave(p); this.st = 'rec'; this.t = .8; this.cd = 1.5 - ph * .35; }
+    } else if (this.st === 'wind' && this.t <= 0) { this.warn(false); this.av.play('slam', .35); shake(1); sfx('heavy'); fx.burst(p.x, p.y + .3, p.z, m.c.hue, 30, { v: 11, up: 6 }); smoke(p.x, p.y + .4, p.z, 0xe8dcc8, 14, { s: 3, v: 7, l: 1.4 }); for (let i = 0; i < 10; i++) debris.spawn(p.x + (Math.random() - .5) * 5, p.y + .3, p.z + (Math.random() - .5) * 5, .5, .4, .5, 0x8f95a3, TX.stone, (Math.random() - .5) * 9, 5 + Math.random() * 5, (Math.random() - .5) * 9); if (d < 6.2 && m.pl.body.grounded || d < 3.5) m.damage(24, p); if (ph) m.wave(p); this.st = 'rec'; this.t = .8; this.cd = 1.5 - ph * .35; }
     else if (this.st === 'aim') { this.face = angle(this.face, to, .2); if (this.t <= 0) { this.st = 'dash'; this.t = .62; this.dx = dx / d; this.dz = dz / d; this.hitDash = 0; sfx('boost'); } }
     else if (this.st === 'dash') { fx.burst(p.x, p.y + .4, p.z, m.c.hue, 2); if (d < 2.6 && !this.hitDash) { this.hitDash = 1; m.damage(20, p); } if (this.t <= 0 || this.body.wall) { if (this.body.wall) shake(.5); this.st = 'rec'; this.t = .7; this.cd = 1.2; } }
     else if (this.st === 'volley') { this.face = angle(this.face, to, .15); if (this.t <= 0) { this.av.play('cast', .35); const n = 3 + ph * 2; for (let i = 0; i < n; i++) { const a = to + (i - (n - 1) / 2) * .24; m.shoot(p, Math.sin(a), Math.cos(a), 1, 2.4, d); } if (--this.shots > 0) this.t = .55; else { this.st = 'rec'; this.t = .6; this.cd = 1.4; } } }

@@ -3,10 +3,11 @@ import * as THREE from 'three';
 import { pushBox, surface, guess, TX } from './toy.js';
 const c = new THREE.Color();
 export function boxes(list, round = true) { // [w,h,d, x,y,z, colour]
-  const o = { p: [], n: [], k: [], ix: [], t: [] }; for (const [w, h, d, x, y, z, hex, tx] of list) pushBox(o, w, h, d, x, y, z, c.setHex(hex), tx ?? guess(hex), round);
+  const o = { p: [], n: [], k: [], ix: [], t: [] }; for (const [w, h, d, x, y, z, hex, tx, rd] of list) pushBox(o, w, h, d, x, y, z, c.setHex(hex), tx ?? guess(hex), rd ?? round);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(o.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(o.k, 3)); g.setAttribute('aT', new THREE.Float32BufferAttribute(o.t, 1)); g.setIndex(o.ix); return g;
 }
 export const mat = surface();
+export { surface } from './toy.js';
 export const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true }); glowMat.color.setScalar(1.45);
 export const prop = (list, glow) => { const m = new THREE.Mesh(boxes(list), glow ? glowMat : mat); m.castShadow = m.receiveShadow = !glow; return m; };
 
@@ -53,7 +54,7 @@ export class Avatar {
     if (L.spikes) for (let i = 0; i < 3; i++) torso.push([.12, .16, .16, 0, .9 + i * .24, -.24, L.spikes]);
     if (L.belt) torso.push([.18, .16, .4, 0, .78, 0, 0xfff3dc]);
     this.add('torso', torso, 0, 0, 0);
-    const head = [[.54, .52, .5, 0, .27, 0, S]];
+    const head = [[.56, .54, .54, 0, .27, 0, S, undefined, .4]];
     if (L.hair && !L.hat) head.push([.58, .14, .54, 0, .53, 0, L.hair], [.58, .36, .12, 0, .38, -.24, L.hair]);
     if (L.beard) head.push([.56, .16, .1, 0, .06, .24, L.hair], [.3, .12, .08, 0, -.05, .25, L.hair], [.4, .1, .06, 0, .13, .27, L.hair]);
     if (L.topknot) head.push([.2, .2, .2, 0, .68, -.08, L.hair], [.22, .05, .22, 0, .6, -.08, L.band]);
@@ -69,12 +70,12 @@ export class Avatar {
     for (const [n, x] of [['armL', .45], ['armR', -.45]]) { this.add(n, arm, x, 1.38, 0); this.add(n + '2', fore, 0, -.28, 0, this.parts[n]); }
     const shoe = L.shoe || (L.band ? 0x6b3f22 : 0x3a3140), leg = [[.29, .36, .31, 0, -.14, 0, L.pants]], shin = [[.27, .3, .29, 0, -.1, 0, L.pants], [.31, .15, .42, 0, -.33, .05, shoe], [.32, .05, .44, 0, -.4, .05, 0xf4f1e8]];
     for (const [n, x] of [['legL', .17], ['legR', -.17]]) { this.add(n, leg, x, .7, 0); this.add(n + '2', shin, 0, -.3, 0, this.parts[n]); }
-    this.fm = new (L.foe || (L.eye && !L.foe) ? THREE.MeshBasicMaterial : THREE.MeshLambertMaterial)({ map: faceFor(L).clone(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }); this.fm.map.repeat.x = .25; if (L.foe) this.fm.color.setScalar(1.8); this.face = new THREE.Mesh(faceGeo, this.fm); this.face.position.set(0, .26, L.beard ? .262 : .257); this.parts.head.add(this.face); this.blink = 1 + Math.random() * 3;
-    const P = this.parts; P.head.scale.setScalar(1.36); P.head.position.y = 1.04; P.torso.scale.set(.95, .82, 1.08); P.torso.position.y = -.13; for (const l of [P.legL, P.legR]) { l.scale.set(1.1, .68, 1.12); l.position.y = .48; } for (const l of [P.armL, P.armR]) { l.scale.set(1.08, .84, 1.08); l.position.y = 1.0; }
+    this.fm = new (L.foe || (L.eye && !L.foe) ? THREE.MeshBasicMaterial : THREE.MeshLambertMaterial)({ map: faceFor(L).clone(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }); this.fm.map.repeat.x = .25; if (L.foe) this.fm.color.setScalar(1.8); this.face = new THREE.Mesh(faceGeo, this.fm); this.face.position.set(0, .26, L.beard ? .285 : .278); this.parts.head.add(this.face); this.blink = 1 + Math.random() * 3;
+    const P = this.parts; P.head.scale.setScalar(1.12); P.head.position.y = 1.2; P.torso.scale.set(1.12, .9, 1.02); P.torso.position.y = -.09; for (const l of [P.legL, P.legR]) { l.scale.set(1.18, .86, 1.1); l.position.y = .6; } for (const l of [P.armL, P.armR]) { l.scale.set(1.12, .98, 1.1); l.position.y = 1.15; l.position.x *= 1.13; }
     this.hand = new THREE.Group(); this.hand.position.set(0, -.3, .1); this.parts.armR2.add(this.hand);
     this.shadow = blob(1.1); this.shadow.position.y = .03; this.group.add(this.shadow);
   }
-  add(n, l, x, y, z, to = this.body) { const L = this.look, t = L.tx || {}, M = new Map([[L.hair, TX.hair], [L.hat, TX.fabric], [L.pants, t.pants ?? TX.fabric], [L.shirt, t.shirt ?? TX.fabric], [L.sash, TX.fabric], [L.skin, t.skin ?? TX.skin], [L.crown, TX.gold], [L.belt, TX.gold], [L.band, TX.gold], [L.horns, TX.marble], [L.helmet, TX.plain], [L.strap, TX.scales]]); const m = new THREE.Mesh(boxes(l.map(b => b[7] != null ? b : [...b.slice(0, 7), M.get(b[6])])), this.mat); m.castShadow = true; m.position.set(x, y, z); this.parts[n] = m; to.add(m); }
+  add(n, l, x, y, z, to = this.body) { const L = this.look, t = L.tx || {}, M = new Map([[L.hair, TX.hair], [L.hat, TX.fabric], [L.pants, t.pants ?? TX.fabric], [L.shirt, t.shirt ?? TX.fabric], [L.sash, TX.fabric], [L.skin, t.skin ?? TX.skin], [L.crown, TX.gold], [L.belt, TX.gold], [L.band, TX.gold], [L.horns, TX.marble], [L.helmet, TX.plain], [L.strap, TX.scales]]); const m = new THREE.Mesh(boxes(l.map(b => b[7] != null ? b : [...b.slice(0, 7), M.get(b[6]), b[8]])), this.mat); m.castShadow = true; m.position.set(x, y, z); this.parts[n] = m; to.add(m); }
   hold(mesh) { this.hand.clear(); if (mesh) this.hand.add(mesh); }
   play(name, dur = .4) { this.act = { name, t: 0, dur }; }
   update(dt, s = {}) {
@@ -90,6 +91,8 @@ export class Avatar {
     else if (s.hover) { const q = Math.sin(this.t * 26) * .12; armL.rotation.set(0, 0, 1.5 + q); armR.rotation.set(0, 0, -1.5 - q); legL.rotation.set(.1, 0, .12); legR.rotation.set(.1, 0, -.12); kL = kR = .5; eL = eR = -.1; }
     else if (s.air) { armL.rotation.set(-.6, 0, .9); armR.rotation.set(-.6, 0, -.9); legL.rotation.x = -.9; legR.rotation.x = .3; kL = 1.2; kR = .7; eL = eR = -.7; }
     if (s.wave) { armR.rotation.set(0, 0, -2.6 + Math.sin(this.t * 8) * .3); }
+    if (s.sit) { legL.rotation.set(-1.5, 0, .08); legR.rotation.set(-1.5, 0, -.08); kL = kR = 1.45; armL.rotation.set(-.5, 0, .1); armR.rotation.set(-.5, 0, -.1); eL = eR = -.5; B.position.y -= .28; B.rotation.set(0, 0, 0); }
+    if (s.carry) { armL.rotation.set(-1.55, 0, -.1); armR.rotation.set(-1.55, 0, .1); eL = eR = -.25; }
     if (s.grind) { legL.rotation.set(-.5, 0, .3); legR.rotation.set(.35, 0, -.3); kL = .8; kR = .5; armL.rotation.set(0, 0, 1.4 + Math.sin(this.t * 7) * .2); armR.rotation.set(0, 0, -1.4 + Math.sin(this.t * 7) * .2); eL = eR = -.2; B.rotation.set(.12, .9, (s.tilt || 0)); }
     const A = this.act;
     if (A) { eL *= .3; eR *= .3;
@@ -105,6 +108,10 @@ export class Avatar {
         case 'cast': armL.rotation.x = armR.rotation.x = -1.6; armL.rotation.z = .3; armR.rotation.z = -.3; break;
         case 'roll': B.rotation.x = k * Math.PI * 2; B.position.y = .35 * Math.sin(k * Math.PI) + .75 - Math.cos(k * Math.PI * 2) * .75; B.position.z = -Math.sin(k * Math.PI * 2) * .75; break;
         case 'hurt': B.rotation.x = -.45 * Math.sin(k * Math.PI); break;
+        case 'mantle': armL.rotation.x = armR.rotation.x = L(-2.9, -.2); legL.rotation.x = -1.4 * (1 - k); kL = 1.5 * (1 - k); B.rotation.x = .35 * (1 - k); break;
+        case 'flip': B.rotation.x = e * Math.PI * 2; legL.rotation.x = legR.rotation.x = -1.2; kL = kR = 1.6; break;
+        case 'talk': armR.rotation.x = -1.1 + Math.sin(this.t * 7) * .3; armL.rotation.x = -.7 + Math.sin(this.t * 5 + 1) * .3; head.rotation.x = Math.sin(this.t * 6) * .06; break;
+        case 'dance': { const q = this.t * 7; armL.rotation.set(-1.6 + Math.sin(q) * 1.1, 0, .7); armR.rotation.set(-1.6 - Math.sin(q) * 1.1, 0, -.7); B.rotation.y = Math.sin(q / 2) * .7; B.position.y += Math.abs(Math.sin(q)) * .14; legL.rotation.x = Math.max(0, Math.sin(q)) * -.7; legR.rotation.x = Math.max(0, -Math.sin(q)) * -.7; kL = Math.max(0, Math.sin(q)) * 1.1; kR = Math.max(0, -Math.sin(q)) * 1.1; head.rotation.z = Math.sin(q) * .15; break; }
         case 'cheer': armL.rotation.set(0, 0, 2.8); armR.rotation.set(0, 0, -2.8); B.position.y += Math.abs(Math.sin(k * 12)) * .3; break;
         case 'die': B.rotation.x = -Math.PI / 2 * Math.min(1, e * 1.2); B.position.y = .2 * e; break;
       }

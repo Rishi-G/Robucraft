@@ -30,10 +30,13 @@ export class Player {
       if (this.buf > 0 && this.coyote > 0) { this.av.squash(1.28); b.vel.y = this.jumpV; this.buf = this.coyote = 0; b.grounded = false; b.on = null; sfx('jump'); fx.burst(b.pos.x, b.pos.y + .1, b.pos.z, 0xffffff, 4, { v: 2, up: 1, s: .1, l: .3 }); }
       if (b.vel.y > 4 && !input.down('jump') && !this.climbing && !swim && !this.pop) b.vel.y -= 26 * dt; if (b.vel.y < 0) this.pop = false;
     }
-    const fall = b.vel.y; b.vel.y = Math.max(b.vel.y, -34); b.move(w, dt); if (b.grounded && !b.was && fall < -9) { sfx('land'); this.av.squash(.72); fx.burst(b.pos.x, b.pos.y + .1, b.pos.z, 0xffffff, 6, { v: 2.5, up: 1.2, s: .1, l: .35 }); }
+    // Grab a ledge that is just out of reach and pull up
+    if (this.mant) { const q = this.mant; q.t += dt; const k = Math.min(1, q.t / .26); b.pos.set(q.x + (q.X - q.x) * k * k, q.y + (q.Y - q.y) * Math.min(1, k * 1.5), q.z + (q.Z - q.z) * k * k); b.vel.set(0, 0, 0); if (k >= 1) { this.mant = null; b.grounded = true; } }
+    else if (!b.grounded && b.wall && m > .5 && b.vel.y < 4 && b.vel.y > -14 && !this.fly && !this.climbing && this.canMove && !this.noMantle) { const X = b.pos.x + dx / m * .75, Z = b.pos.z + dz / m * .75; for (let h = .45; h <= 1.75; h += .1) if (!b.hit(w, X, b.pos.y + h, Z)) { if (b.hit(w, X, b.pos.y + h - .14, Z) && !b.hit(w, b.pos.x, b.pos.y + h, b.pos.z)) { this.mant = { t: 0, x: b.pos.x, y: b.pos.y, z: b.pos.z, X, Y: b.pos.y + h, Z }; this.av.play('mantle', .3); sfx('land'); } break; } }
+    const fall = b.vel.y; b.vel.y = Math.max(b.vel.y, -34); if (!this.mant) b.move(w, dt); if (b.grounded && !b.was && fall < -9) { sfx('land'); this.av.squash(.72); fx.burst(b.pos.x, b.pos.y + .1, b.pos.z, 0xffffff, 6, { v: 2.5, up: 1.2, s: .1, l: .35 }); }
     if (b.grounded && !b.on) this.safe.copy(b.pos); if (this.fly && b.grounded && input.down('down')) this.fly = false;
     const g = this.av.group; g.position.set(b.pos.x, b.pos.y + b.lift, b.pos.z); g.rotation.y = this.face; g.visible = !this.first;
-    this.av.update(dt, { speed: Math.hypot(b.vel.x, b.vel.z), air: !b.grounded && !this.climbing && !this.fly && Math.abs(b.vel.y) > 1.5, climb: this.climbing, fly: this.fly, hover: this.hov });
+    this.av.update(dt, { speed: Math.hypot(b.vel.x, b.vel.z), air: !b.grounded && !this.climbing && !this.fly && Math.abs(b.vel.y) > 1.5, climb: this.climbing, carry: this.carry, grind: this.board && b.grounded, tilt: this.boardTilt || 0, fly: this.fly, hover: this.hov });
     this.av.shadow.visible = b.grounded; this.camera(dt);
   }
   camera(dt) {

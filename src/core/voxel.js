@@ -137,16 +137,17 @@ export class Body {
   hit(w, x, y, z) {
     const e = 1e-4, r = this.hw; this.hb = null;
     for (let j = Math.floor(y + e); j <= Math.floor(y + this.h - e); j++) for (let k = Math.floor(z - r + e); k <= Math.floor(z + r - e); k++) for (let i = Math.floor(x - r + e); i <= Math.floor(x + r - e); i++) if (w.solid(i, j, k)) return true;
-    for (const b of w.boxes) if (!b.off && x + r > b.x0 && x - r < b.x1 && z + r > b.z0 && z - r < b.z1 && y + this.h > b.y0 + e && y < b.y1 - e) { this.hb = b; return true; }
+    for (const b of this.nb || w.boxes) if (!b.off && x + r > b.x0 && x - r < b.x1 && z + r > b.z0 && z - r < b.z1 && y + this.h > b.y0 + e && y < b.y1 - e) { this.hb = b; return true; }
     return false;
   }
   move(w, dt) {
-    this.wall = false;
+    this.wall = false; const R = 3 + Math.hypot(this.vel.x, this.vel.z) * dt + this.hw, Pp = this.pos; this.nb = w.boxes.length > 24 ? w.boxes.filter(b => !b.off && b.x1 > Pp.x - R && b.x0 < Pp.x + R && b.z1 > Pp.z - R && b.z0 < Pp.z + R) : null;
     if (this.on && !this.on.off) { this.pos.x += (this.on.vx || 0) * dt; this.pos.z += (this.on.vz || 0) * dt; if (this.on.vy) this.pos.y = this.on.y1; }
     const n = Math.max(1, Math.ceil(Math.max(Math.abs(this.vel.x), Math.abs(this.vel.y), Math.abs(this.vel.z)) * dt / .3)), h = dt / n; this.was = this.grounded; this.grounded = false; this.on = null;
     for (let s = 0; s < n; s++) {
       for (const a of ['x', 'z']) {
         const d = this.vel[a] * h; if (!d) continue; const p = this.pos, nx = a === 'x' ? p.x + d : p.x, nz = a === 'z' ? p.z + d : p.z;
+        if (w.height && w.height(nx, nz) - p.y > .85) { this.wall = true; continue; }
         if (!this.hit(w, nx, p.y, nz)) p[a] += d;
         else if (this.step && (this.was || this.grounded) && this.vel.y <= .1 && !this.hit(w, p.x, p.y + this.step, p.z) && !this.hit(w, nx, p.y + this.step, nz)) { p[a] += d; const y0 = p.y; p.y += this.step; let g = 0; while (g < this.step && !this.hit(w, p.x, p.y - .05, p.z)) { p.y -= .05; g += .05; } this.lift -= p.y - y0; }
         else { this.wall = true; }
@@ -156,6 +157,7 @@ export class Body {
       else if (dy <= 0) { p.y = this.hb ? this.hb.y1 : Math.min(p.y, Math.floor(ny + 1e-4) + 1); this.on = this.hb; this.vel.y = 0; this.grounded = true; }
       else this.vel.y = 0;
     }
+    if (w.height) { const g = w.height(this.pos.x, this.pos.z), p = this.pos; if (p.y <= g || (this.was && this.vel.y <= .5 && p.y - g < .5 && !this.grounded)) { if (p.y < g && g - p.y < 1.2) this.lift -= (g - p.y) * .5; p.y = g; if (this.vel.y < 0) this.vel.y = 0; this.grounded = true; this.on = null; } }
     this.lift *= Math.exp(-14 * dt);
   }
 }

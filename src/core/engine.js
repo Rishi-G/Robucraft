@@ -6,7 +6,7 @@ import { voxelMats } from './voxel.js';
 import { engine as hum } from './audio.js';
 import { uni, loadTextures } from './toy.js';
 import { post } from './post.js';
-import './nature.js';
+import { debris } from './debris.js';
 
 export const G = { mode: null, time: 0, paused: false, camera: new THREE.PerspectiveCamera(62, 1, .1, 420), stop: 0, shake: 0 };
 let renderer, last = 0, avg = 16, ratio = 1, busy = false;
@@ -39,10 +39,11 @@ export const SKIES = {
   void: { top: 0x120a2b, bot: 0x5a3a9c, sun: 0xd2b0ff, si: 1.6, amb: 0xb59cf0, gnd: 0x7558c0, ai: 2.1, dir: [.3, .7, .5], stars: 1 },
   jungle: { top: 0x3f9db0, bot: 0xf4ecc0, sun: 0xffeeb0, si: 2.4, amb: 0xe4f2cc, gnd: 0xa8b078, ai: 1.9, dir: [.5, .7, .2] },
   candy: { top: 0x4d8dff, bot: 0xffc9ea, sun: 0xfff4dc, si: 2.1, amb: 0xfff0fa, gnd: 0xf0b8dc, ai: 2, dir: [.45, .8, -.4] },
+  town: { top: 0x2a86f0, bot: 0xffe6c8, sun: 0xffe2b0, si: 2.7, amb: 0xfff2e0, gnd: 0xc8b890, ai: 1.9, dir: [.55, .62, -.5] },
   coast: { top: 0x0f8ff0, bot: 0xaef6ff, sun: 0xfff3c8, si: 2.4, amb: 0xe8fbff, gnd: 0xffd9b8, ai: 2, dir: [.5, .8, -.45] },
   bazaar: { top: 0xff6a8a, bot: 0xffe08a, sun: 0xffe2a0, si: 2.4, amb: 0xfff0d8, gnd: 0xffa890, ai: 1.9, dir: [-.6, .6, -.5] },
   jurassic: { top: 0x12a9b8, bot: 0xd9ff9c, sun: 0xfff6b8, si: 2.3, amb: 0xf0ffe0, gnd: 0xb8d078, ai: 1.9, dir: [.5, .8, .4] },
-  orbit: { top: 0x1a0f5c, bot: 0xb03ad8, sun: 0xffd0ff, si: 1.9, amb: 0xd8c8ff, gnd: 0x8a5af0, ai: 2.1, dir: [.4, .8, -.5], stars: 1, clouds: .5 },
+  orbit: { top: 0x1a0f5c, bot: 0xb03ad8, sun: 0xffd0ff, si: 1.9, amb: 0xd8c8ff, gnd: 0x8a5af0, ai: 2.1, dir: [.4, .8, -.5], stars: 1, clouds: .16 },
   carnival: { top: 0x3a5cf0, bot: 0xd8f0ff, sun: 0xffffff, si: 2, amb: 0xf0f6ff, gnd: 0xc0d0ff, ai: 2, dir: [-.4, .8, -.5] },
 };
 // Reflections: each sky is baked once into a small environment map, so gold, ice and water mirror it.
@@ -59,7 +60,7 @@ export function setSky(scene, name = 'day', far = 150) {
 // Little cubes for every hit, splash and sparkle, in a single draw call.
 const PN = 560; export const fx = {
   mesh: null, list: Array.from({ length: PN }, () => ({ l: 0 })), i: 0, m: new THREE.Matrix4(), c: new THREE.Color(),
-  init(scene) { if (!this.mesh) { this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), PN); this.mesh.frustumCulled = false; for (let i = 0; i < PN; i++) this.mesh.setColorAt(i, this.c.setHex(0xffffff)); } for (const p of this.list) p.l = 0; scene.add(this.mesh); this.update(0); },
+  init(scene) { if (!this.mesh) { this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), PN); this.mesh.frustumCulled = false; for (let i = 0; i < PN; i++) this.mesh.setColorAt(i, this.c.setHex(0xffffff)); } for (const p of this.list) p.l = 0; scene.add(this.mesh); debris.init(scene); this.update(0); },
   burst(x, y, z, color, n = 10, { v = 5, up = 3, s = .14, l = .6, g = 14 } = {}) { for (let k = 0; k < n; k++) { const i = this.i = (this.i + 1) % PN, p = this.list[i]; Object.assign(p, { x, y, z, vx: (Math.random() - .5) * v * 2, vy: Math.random() * up + up * .3, vz: (Math.random() - .5) * v * 2, l: l * (.6 + Math.random() * .6), m: l, s: s * (.6 + Math.random() * .8), g }); this.mesh.setColorAt(i, this.c.setHex(color)); } this.mesh.instanceColor.needsUpdate = true; },
   update(dt) { this.list.forEach((p, i) => { if (p.l > 0) { p.l -= dt; p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; const s = p.s * Math.min(1, Math.max(0, p.l / p.m) * 2); this.m.makeScale(s, s, s).setPosition(p.x, p.y, p.z); } else this.m.makeScale(0, 0, 0); this.mesh.setMatrixAt(i, this.m); }); this.mesh.instanceMatrix.needsUpdate = true; },
 };
@@ -69,9 +70,10 @@ export const buzz = ms => { try { navigator.vibrate?.(ms); } catch { } };
 export const shake = n => G.shake = Math.min(1.2, Math.max(G.shake, n));
 export const makeScene = (skyName, far) => { const s = new THREE.Scene(); setSky(s, skyName, far); fx.init(s); return s; };
 
+export const hooks = {};
 const modes = {}; export const register = (n, f) => modes[n] = f;
 export async function go(name, params = {}) {
-  if (busy) return; busy = true; hum(null); ui.closeAll(); await ui.fade(true, params.title); 
+  if (busy) return; busy = true; hooks.leave?.(); hum(null); ui.closeAll(); await ui.fade(true, params.title); 
   try {
     G.mode?.exit?.(); G.mode?.world?.dispose(); G.mode?.scene?.traverse(o => { if (o.isMesh && o.geometry && !o.isInstancedMesh && o !== sky) o.geometry.dispose(); });
     ui.reset(); input.clear(); input.enabled = true; input.wantLock = false; layout([]); G.paused = false; G.stop = 0; G.shake = 0; document.exitPointerLock?.();
@@ -82,7 +84,7 @@ export async function go(name, params = {}) {
 export function tick(dt) {
   if (!G.mode || busy) return; pollInput(dt);
   if (input.hit('pause') && !ui.modal) ui.pause();
-  if (!G.paused) { let d = dt; if (G.stop > 0) { G.stop -= dt; d = dt * .06; } G.time += d; uni.t.value = G.time; const wp = G.mode.pl?.pos; if (wp) uni.who.value.copy(wp); G.mode.update(d); if (sun.castShadow) { const f = G.mode.focus?.() || G.mode.pl?.pos || G.camera.position; sun.target.position.set(Math.round(f.x), Math.round(f.y), Math.round(f.z)); sun.position.copy(sunDir).multiplyScalar(52).add(sun.target.position); } fx.update(d); G.mode.world?.flush(2);
+  if (!G.paused) { let d = dt; if (G.stop > 0) { G.stop -= dt; d = dt * .06; } G.time += d; uni.t.value = G.time; const wp = G.mode.pl?.pos; if (wp) uni.who.value.copy(wp); G.mode.update(d); if (sun.castShadow) { const f = G.mode.focus?.() || G.mode.pl?.pos || G.camera.position; sun.target.position.set(Math.round(f.x), Math.round(f.y), Math.round(f.z)); sun.position.copy(sunDir).multiplyScalar(52).add(sun.target.position); } fx.update(d); debris.update(d, G.mode.world); G.mode.world?.flush(2);
     sky.position.copy(G.camera.position); if (G.shake > 0) { G.shake = Math.max(0, G.shake - dt * 2.4); const s = G.shake * .35; G.camera.position.x += (Math.random() - .5) * s; G.camera.position.y += (Math.random() - .5) * s; } voxelMats[1].color.setScalar(1.35 + Math.sin(G.time * 2.5) * .07); }
   endInput();
 }
@@ -91,5 +93,5 @@ function loop(t) {
   requestAnimationFrame(loop); const raw = t - last; last = t; if (G.manual) return; if (raw > 0 && raw < 200) avg += (raw - avg) * .02;
   // Auto quality: lower the resolution when frames run long, raise it again when there is room.
   if (save.quality === 'auto' && G.mode && t - (loop.q || 0) > 2500) { loop.q = t; const max = Math.min(devicePixelRatio, 1.5), r = avg > 24 ? Math.max(.6, ratio - .2) : avg < 17.5 ? Math.min(max, ratio + .1) : ratio; if (avg > 26 && ratio <= 1.01) { if (post.samples > 0 && post.on) { post.samples = 0; } else if (sun.castShadow) sun.castShadow = false; else post.on = false; } if (Math.abs(r - ratio) > .01) { ratio = r; renderer.setPixelRatio(r); } }
-  tick(Math.min(raw / 1000, .05) || .016); render();
+  tick(Math.min(raw / 1000, .05) || .016); if (!G.hide) render();
 }

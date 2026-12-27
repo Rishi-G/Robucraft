@@ -1,29 +1,31 @@
 # Robucraft
 
-A bright, toy-like game universe that runs in the browser. Bounce around a plaza of eleven swirling portals, step into one, and you're in a colour-soaked platform run, a story quest, a kart race, a highway ride, a temple raid, or a world you made yourself with an AI builder.
+A Roblox-style game universe that runs in the browser. You crash-land in Robucraft Town, meet its people and robots, smash, ride and throw things, and help bring the town's dead Core back to life. Portals all over the island lead to platform worlds, a story quest, kart races, a highway ride, a temple raid, and worlds you make yourself with an AI builder.
 
 **Play: https://rishi-g.github.io/Robucraft/**
 
 ![Robucraft](assets/cover.jpg)
 
-| Candy Coast | Monsoon Bazaar |
+| Meet the town | Break the wall |
 | --- | --- |
-| ![Candy Coast](assets/shot-coast.jpg) | ![Monsoon Bazaar](assets/shot-bazaar.jpg) |
-| **Dino Dash** | **Neon Orbit** |
-| ![Dino Dash](assets/shot-dino.jpg) | ![Neon Orbit](assets/shot-orbit.jpg) |
-| **Frost Carnival** | **The Warp Plaza** |
-| ![Frost Carnival](assets/shot-frost.jpg) | ![Warp Plaza](assets/shot-plaza.jpg) |
+| ![Talking to Mayor Mira](assets/shot-talk.jpg) | ![Smashing a brick wall](assets/shot-wall.jpg) |
+| **Ride a hoverboard** | **Pick a game** |
+| ![Hoverboard](assets/shot-board.jpg) | ![Dashboard](assets/shot-dash.jpg) |
 
-| Story: Rudra and the Broken Sun | Turbo Circuit |
-| --- | --- |
-| ![Boss fight](assets/shot-story.jpg) | ![Kart race](assets/shot-race.jpg) |
-| **The Lost Temple** | **Create new world** |
-| ![Temple puzzle](assets/shot-temple.jpg) | ![AI-built castle](assets/shot-create.jpg) |
+| Candy Coast | Monsoon Bazaar | Dino Dash |
+| --- | --- | --- |
+| ![Candy Coast](assets/thumb/w0.jpg) | ![Monsoon Bazaar](assets/thumb/w1.jpg) | ![Dino Dash](assets/thumb/w2.jpg) |
+| **Neon Orbit** | **Frost Carnival** | **Rudra and the Broken Sun** |
+| ![Neon Orbit](assets/thumb/w3.jpg) | ![Frost Carnival](assets/thumb/w4.jpg) | ![Boss fight](assets/thumb/s0.jpg) |
+| **Turbo Circuit** | **The Lost Temple** | **Create new world** |
+| ![Kart race](assets/thumb/r0.jpg) | ![Temple](assets/thumb/temple.jpg) | ![AI-built castle](assets/thumb/create.jpg) |
 
 ## What's inside
 
-- **Warp Run**: five platform worlds with a double-jump hover and a spin. Smash every crate for the gem, beat the clock for the ribbon, and rescue lost bots, who then move into the plaza. One world is a chase you run toward the screen.
-- **The Warp Plaza**: portals that wake as you approach, a musical floor, a cannon, bouncing jellies, balloons, balls and drums. Nearly everything reacts when you touch it or spin into it.
+- **Robucraft Town**: an open island with eight districts, a main story, side quests, 24 hidden stars, hoverboards, launch pads, and crates you can carry and throw. Portals are spread across the island, each in a place that suits it.
+- **Walls that really break**: walls are made of separate bricks. A hit knocks out the bricks near it with the force and direction of the blow, unsupported bricks above fall, and the pieces tumble, bounce and raise dust.
+- **Dashboard**: every game on one screen, with progress, daily quests, badges, levels and avatars.
+- **Warp Run**: five platform worlds with rails to grind, cannons, walls to smash, combos and four bosses. Smash every crate for the gem, beat the clock for the ribbon, and rescue lost bots. One world is a chase you run toward the screen.
 - **Rudra and the Broken Sun**: three chapters of third-person combat with combos, a returning trident, dodge rolls, rage mode, checkpoints and three multi-phase bosses.
 - **Turbo Circuit**: two tracks, five rivals, drifting and boost pads.
 - **Highway Rider**: an endless motorbike run through four regions with traffic, ramps and near-miss combos.
@@ -32,7 +34,7 @@ A bright, toy-like game universe that runs in the browser. Bounce around a plaza
 - **Create new world**: a block sandbox with seven terrains, 32 blocks, flying, undo, saving and share links.
 - **Bit, the AI agent**: type what you want and Bit flies over and builds it block by block.
 
-Bits earned in any game unlock outfits in the wardrobe.
+Bits earned in any game unlock avatars.
 
 ## The AI agent
 
@@ -50,7 +52,8 @@ Every answer from a model is checked and size-limited before it can touch the wo
 | Move / look | Left thumb / drag on the right | WASD / mouse |
 | Jump, hover | Tap, then hold in the air | Space, then hold in the air |
 | Spin | Button | J or click |
-| Dodge (story) | Button | Shift |
+| Use, talk, ride, pick up | Button | E |
+| Dodge (story), sprint | Button | Shift |
 | Strike, heavy, throw, rage | Buttons | Click or J, right-click or K, Q, R |
 | Build, break | Tap (switch with the Build button) | Right-click, left-click |
 | Fly, camera, chat | Buttons | F, C, Enter |
@@ -67,19 +70,20 @@ npm start        # http://localhost:8080
 npm test         # agent, structures and physics tests (Node 22.15+)
 ```
 
-## How it stays light
+## How it's drawn
 
-Blocks are flat-coloured with ambient occlusion baked into vertex colours, so there are no textures. Shapes are rounded in code, one small shadow map follows the player and switches itself off on slow devices. Characters are merged boxes animated in code, sound effects and music are synthesised, and the resolution adjusts itself to the device. The only library is [three.js](https://threejs.org).
+Surfaces use 28 original textures with relief, painted by `tools/bake_textures.py` and projected in the shader, so no model needs UV maps. Lighting combines a sun with soft shadows that follow the player, sky reflections, bloom and colour grading. Grass sways, water and lava move, and bricks and debris are instanced. Characters are jointed and animated in code, and sound and music are synthesised. Resolution adjusts itself to the device. The only library is [three.js](https://threejs.org).
 
 ```
-src/core     engine, input, voxels, avatars, audio, UI
+src/core     engine, textures, terrain, debris, characters, input, audio, UI
+src/dash.js  dashboard
 src/worlds   hub, warp, story, racing, bike, temple, obby, creator
 src/ai       agent (language to actions) and structures (actions to blocks)
 ```
 
 ## Good to know
 
-- Single player for now. The characters walking around the hub are bots.
+- Single player for now. The characters in the town are computer-controlled.
 - Progress and worlds are saved in your browser. Use **Share world** to keep a copy or move to another device.
 
 Robucraft is an independent project. It is not affiliated with, endorsed by or connected to Roblox Corporation, Mojang or Microsoft. All characters, art, music and code are original. Fonts: Lilita One and Nunito (SIL Open Font License).
