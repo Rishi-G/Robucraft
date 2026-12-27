@@ -1,8 +1,8 @@
-// Rooms without a server of our own. Two public MQTT relays are used only to introduce players to each other; every
+// Rooms without a server of our own. Public MQTT relays are used only to introduce players to each other (two of them on port 443, for strict networks); every
 // message through them is encrypted with a key made from the room code. After that the game talks browser to browser
 // over WebRTC. If a network blocks that, the same encrypted relays carry a slower version of the game.
 import { save, persist } from './save.js';
-const RELAYS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'], ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }], AB = '23456789ABCDEFGHJKMNPQRSTVWXYZ', enc = new TextEncoder(), dec = new TextDecoder();
+const RELAYS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://public.cloud.shiftr.io', 'wss://mqtt.eclipseprojects.io/mqtt'], ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }], AB = '23456789ABCDEFGHJKMNPQRSTVWXYZ', enc = new TextEncoder(), dec = new TextDecoder();
 const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), test = local && new URLSearchParams(location.search).get('broker');
 const rnd = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => AB[b % 30]).join('');
 export const MAX = 8, clean = s => String(s ?? '').replace(/[^\p{L}\p{M}\p{N} _.-]/gu, '').trim().slice(0, 14);
@@ -12,9 +12,9 @@ class Relay {
   constructor(url, topic, onmsg, onup) { Object.assign(this, { url, topic, onmsg, onup, up: false, n: 0 }); this.open(); }
   open() {
     if (this.dead) return; let ws; try { ws = this.ws = new WebSocket(this.url, 'mqtt'); } catch { return; } ws.binaryType = 'arraybuffer'; let buf = new Uint8Array(0);
-    ws.onopen = () => { const id = 'rc' + rnd(14); this.pkt(0x10, [...str('MQTT'), 4, 2, 0, 40, ...str(id)]); };
+    ws.onopen = () => { const id = 'rc' + rnd(14), open = /shiftr/.test(this.url); this.pkt(0x10, [...str('MQTT'), 4, open ? 0xc2 : 2, 0, 40, ...str(id), ...open ? [...str('public'), ...str('public')] : []]); };
     ws.onmessage = e => { const a = new Uint8Array(e.data), b = new Uint8Array(buf.length + a.length); b.set(buf); b.set(a, buf.length); buf = b; for (;;) { let l = 0, m = 1, i = 1, c; if (buf.length < 2) return; do { if (i >= buf.length) return; c = buf[i++]; l += (c & 127) * m; m *= 128; } while (c & 128 && i < 5); if (l > 300000) { ws.close(); return; } if (buf.length < i + l) return; const t = buf[0] >> 4, p = buf.subarray(i, i + l); if (t === 2 && p[1] === 0) { this.pkt(0x82, [0, 1, ...str(this.topic), 0]); this.up = true; this.n = 0; this.ping = setInterval(() => this.pkt(0xc0, []), 25000); this.onup(); } else if (t === 3) this.onmsg(p.slice(2 + (p[0] << 8 | p[1]))); buf = buf.slice(i + l); } };
-    ws.onclose = () => { clearInterval(this.ping); this.up = false; if (!this.dead) setTimeout(() => this.open(), Math.min(20000, 1500 * 2 ** this.n++)); }; ws.onerror = () => { };
+    ws.onclose = e => { this.why = e.code; clearInterval(this.ping); this.up = false; if (!this.dead) setTimeout(() => this.open(), Math.min(20000, 1500 * 2 ** this.n++)); }; ws.onerror = () => { };
   }
   pkt(h, body) { const w = this.ws; if (w?.readyState !== 1) return; const L = []; let n = body.length; do { let b = n % 128; n = n / 128 | 0; if (n) b |= 128; L.push(b); } while (n); const o = new Uint8Array(1 + L.length + body.length); o[0] = h; o.set(L, 1); o.set(body, 1 + L.length); w.send(o); }
   pub(data) { if (!this.up || this.ws.bufferedAmount > 200000) return; const t = str(this.topic), b = new Uint8Array(t.length + data.length); b.set(t); b.set(data, t.length); this.pkt(0x30, b); }

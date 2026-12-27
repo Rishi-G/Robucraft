@@ -3,5 +3,5 @@
 <script type="module">
 import { net } from '../src/core/net.js';
 const o = document.getElementById('o'); let got = 0; net.on('m:ping', () => got++); await net.join('TEST-NETW-RK22'); net.setPlace('test');
-setInterval(() => { net.send({ t: 'ping' }); o.textContent = [`status: ${net.status}`, `relays up: ${net.relays.filter(r => r.up).map(r => new URL(r.url).host).join(', ') || 'none'}`, ...net.list().map(p => `${p.name}: ${p.open ? 'direct' : p.relay ? 'through relay' : '?'}`), `messages received: ${got}`].join('\n'); }, 1000);
+setInterval(() => { net.send({ t: 'ping' }); o.textContent = [`status: ${net.status}`, `relays up: ${net.relays.filter(r => r.up).map(r => new URL(r.url).host).join(', ') || 'none'}`, `not reached: ${net.relays.filter(r => !r.up).map(r => new URL(r.url).host + (r.why ? ' (' + r.why + ')' : '')).join(', ') || 'none'}`, ...net.list().map(p => `${p.name}: ${p.open ? 'direct' : p.relay ? 'through relay' : '?'}`), `messages received: ${got}`].join('\n'); }, 1000);
 </script></body></html>
