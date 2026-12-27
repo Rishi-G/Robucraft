@@ -78,7 +78,7 @@ const modes = {}; export const register = (n, f) => modes[n] = f;
 export async function go(name, params = {}) {
   if (busy) return; busy = true; hooks.leave?.(); hum(null); ui.closeAll(); await ui.fade(true, params.title); 
   try {
-    G.mode?.exit?.(); post.mirror = null; G.mode?.world?.dispose(); G.mode?.scene?.traverse(o => { if (o.isMesh && o.geometry && !o.isInstancedMesh && o !== sky) o.geometry.dispose(); });
+    G.mode?.exit?.(); post.mirror = null; G.mode?.world?.dispose(); G.mode?.scene?.traverse(o => { if (o.isSprite || o.isMesh) o.material?.map?.dispose?.(); if (o.isMesh && o.geometry && !o.isInstancedMesh && o !== sky) o.geometry.dispose(); });
     ui.reset(); input.clear(); input.enabled = true; input.wantLock = false; layout([]); G.paused = false; G.stop = 0; G.shake = 0; document.exitPointerLock?.();
     const m = modes[name](); m.name = name; await m.enter(params); G.mode = m; document.body.dataset.mode = name; hooks.placed?.(name, params, m); m.update(1 / 60);
   } catch (e) { console.error(e); busy = false; ui.toast('That world failed to load. Going back to the hub.'); if (name !== 'hub') { await ui.fade(false); return go('hub'); } }
