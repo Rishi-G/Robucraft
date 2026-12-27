@@ -10,9 +10,15 @@ export function water(size, len, color, y, o = {}) {
       {vec2 w=rip();vec3 k=texture(tA,vec3(wP.xz*.07+w*.6+vec2(0.,t*.012),22.)).rgb;float h=smoothstep(.36,.18,k.r);diffuseColor.rgb=mix(vec3(.1,.025,.02),diffuseColor.rgb,h*.4);}` : `#include <color_fragment>
       {vec2 w=rip();float f=texture(tA,vec3(wP.xz*.06+w*.7+t*.006,10.)).b;float c=smoothstep(.62,.95,f+length(w)*.5);diffuseColor.rgb=mix(deep,diffuseColor.rgb,.55+w.x*1.3+w.y);diffuseColor.rgb+=c*vec3(.35,.42,.42);}`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{vec2 w=rip();normal=normalize(normal+(viewMatrix*vec4(w.x*1.1,0.,w.y*1.1,0.)).xyz);}')
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+      ${o.lava || o.alpha ? '' : `{ float ff = pow(1. - saturate(dot(normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz), normalize(vViewPosition))), 3.); float rk = .1 + .75 * ff;
+      #ifdef USE_FOG
+      rk *= 1. - smoothstep(fogNear, fogFar, vFogDepth) * .7;
+      #endif
+      gl_FragColor.a = 1. - rk; }`}`)
       .replace('#include <emissivemap_fragment>', o.lava ? `#include <emissivemap_fragment>
       {vec2 w=rip();vec3 k=texture(tA,vec3(wP.xz*.07+w*.6+vec2(0.,t*.012),22.)).rgb;float h=smoothstep(.4,.16,k.r);totalEmissiveRadiance+=vec3(2.6,.62,.06)*h*(1.+.25*sin(t*1.7+wP.x*.3));}` : '#include <emissivemap_fragment>'); };
-  m.customProgramCacheKey = () => 'water' + (o.lava ? 1 : 0); const w = new THREE.Mesh(new THREE.PlaneGeometry(size, len).rotateX(-Math.PI / 2), m); w.position.y = y; w.receiveShadow = true; return w;
+  m.customProgramCacheKey = () => 'water' + (o.lava ? 1 : o.alpha ? 2 : 0); const w = new THREE.Mesh(new THREE.PlaneGeometry(size, len).rotateX(-Math.PI / 2), m); w.position.y = y; w.receiveShadow = true; return w;
 }
 // spots: [x, y, z, size]
 export function grassField(spots, color, tip = 0xd8ff8a) {

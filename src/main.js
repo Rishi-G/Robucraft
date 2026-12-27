@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { G, hooks, textures, initEngine, go, tick, render, setQuality, setSky, fx, shake } from './core/engine.js';
+import { post } from './core/post.js';
 import { ui, h } from './core/ui.js';
 import { input } from './core/input.js';
 import { save, persist } from './core/save.js';
@@ -10,16 +11,16 @@ import * as dash from './dash.js';
 import { WORLDS } from './worlds/warp.js';
 import { relic } from './worlds/relics.js';
 import { CHAPTERS } from './worlds/story.js';
-import './worlds/racing.js'; import { ERAS } from './worlds/eras.js'; import { rideFor } from './worlds/yatra.js'; import { RACES } from './worlds/grandprix.js'; import { net } from './core/net.js'; import { friendsPanel, invited } from './core/friends.js'; import './worlds/bike.js'; import './worlds/obby.js'; import './worlds/temple.js';
+import './worlds/racing.js'; import { ERAS } from './worlds/eras.js'; import { rideFor } from './worlds/yatra.js'; import { RACES } from './worlds/grandprix.js'; import { net } from './core/net.js'; import { friendsPanel, invited } from './core/friends.js'; import './worlds/bike.js'; import './worlds/neon.js'; import './worlds/obby.js'; import './worlds/temple.js';
 import { TERRAINS, SIZES, newSpec, fromCode, toCode } from './worlds/creator.js';
 import { localPlan } from './ai/agent.js';
 
-const thumb = n => h('img', { className: 'pthumb', src: `assets/thumb/${n}.jpg`, alt: '' }), ART = { warp: () => thumb('w0'), story: () => thumb('s' + Math.min(2, save.chapter)), race: () => thumb('r0'), bike: () => thumb('bike'), temple: () => thumb('temple'), obby: () => thumb('obby') };
+const thumb = n => h('img', { className: 'pthumb', src: `assets/thumb/${n}.jpg`, alt: '' }), ART = { warp: () => thumb('w0'), story: () => thumb('s' + Math.min(2, save.chapter)), race: () => thumb('r0'), bike: () => thumb('bike'), neon: () => thumb('neon'), temple: () => thumb('temple'), obby: () => thumb('obby') };
 const INFO = {
   warp: ['Warp Run', 'Five colour worlds. Smash crates, hover, spin, and bring the lost bots home.'],
   story: ['Rudra and the Broken Sun', 'A guardian, a firefly and a trident that always comes back. Three realms, three giants.'],
   create: ['Create new world', 'Build by hand, or tell Bit the AI agent what you want.'],
-  race: ['Turbo Circuit', 'Drift, boost and shove through three laps against five rivals.'], bike: ['Highway Rider', 'Weave through traffic, hit the ramps, chain near misses.'],
+  race: ['Turbo Circuit', 'Drift, boost and shove through three laps against five rivals.'], neon: ['Neon Monsoon', 'A night courier in a rain-soaked city. Ten jobs: deliver, light the gates, and chase down Kabaad\'s scrap van.'], bike: ['Highway Rider', 'Weave through traffic, hit the ramps, chain near misses.'],
   temple: ['The Lost Temple', 'Climb, solve and outrun the boulder to reach the Sun Idol.'], obby: ['Sky Obby', 'Ten checkpoints of moving, vanishing, spinning trouble.'],
 };
 const small = t => h('p', { className: 'small', textContent: t });
@@ -29,7 +30,7 @@ function open(id) {
   if (id === 'create') return createPanel(); if (id === 'warp') return ui.panel('Warp Run', [ART.warp(), h('p', { textContent: INFO.warp[1] })], WORLDS.map((w, i) => { const r = (save.warp || {})[i] || {}; return [w.name + (r.done ? (r.gem ? ' (gem)' : ' (cleared)') : ''), () => { go('warp', { world: i, title: w.name }); }, r.done ? '' : 'go']; })); const [t, d] = INFO[id], b = save.best;
   if (id === 'story') { const n = Math.min(save.chapter, 2); return ui.panel(t, [ART.story(), h('p', { textContent: d }), small(save.chapter > 2 ? 'Story finished. Replay any chapter.' : 'Finish a chapter to unlock the next one.')], CHAPTERS.map((c, i) => [`${i + 1}. ${c.name}`, () => { if (i > save.chapter) { ui.toast('Finish the chapter before it first'); return false; } go('story', { chapter: i, title: c.name }); }, i === n ? 'go' : ''])); }
   if (id === 'race') return ui.panel(t, [ART.race(), h('p', { textContent: d }), small([['Sunset Bay', b.race0], ['Frost Ring', b.race1]].map(([n, v]) => `${n}: ${v ? 'best ' + v + 's' : 'no time yet'}`).join('. '))], [['Sunset Bay', () => { go('race', { track: 0, title: 'Sunset Bay' }); }, 'go'], ['Frost Ring', () => { go('race', { track: 1, title: 'Frost Ring' }); }, 'teal']]);
-  const v = b[id]; ui.panel(t, [ART[id](), h('p', { textContent: d }), small(v == null ? 'No record yet.' : id === 'bike' ? `Best score ${v}` : `Best time ${v}s`)], [['Play', () => { go(id, { title: t }); }, 'go']]);
+  const v = b[id]; ui.panel(t, [ART[id](), h('p', { textContent: d }), small(v == null ? 'No record yet.' : id === 'bike' || id === 'neon' ? `Best ${id === 'neon' ? 'fare' : 'score'} ${v}` : `Best time ${v}s`)], [['Play', () => { go(id, { title: t }); }, 'go']]);
 }
 openGame.fn = open;
 const DEP = { friends: () => friendsPanel(), create: () => createPanel(), wardrobe: () => wardrobe(true), settings: () => settings(true), pic: k => pic(k) };
@@ -53,7 +54,7 @@ function wardrobe(bare) {
   const grid = h('div', { className: 'looks' }), draw = () => grid.replaceChildren(...Object.keys(PRICE).map(k => { const own = save.owned.includes(k), b = h('button', { onclick: () => { if (!own) { if (save.bits < PRICE[k]) { ui.toast(`You need ${PRICE[k] - save.bits} more bits`); return; } save.bits -= PRICE[k]; save.owned.push(k); sfx('win'); } save.look = k; persist(); sfx('click'); const p = G.mode?.pl; if (G.mode?.name === 'hub' && p) { G.mode.scene.remove(p.av.group); p.av = new Avatar(k); G.mode.scene.add(p.av.group); p.steps(); if (G.mode.cut) p.av.group.visible = false; } const pf = document.querySelector('.prof img'); if (pf) pf.src = pic(k); draw(); bits.textContent = `You have ${save.bits} bits. Every game pays out more.`; } }, h('img', { src: pic(k), alt: '' }), h('span', { textContent: `${NAME[k]}${own ? '' : ` ${PRICE[k]} bits`}` })); b.setAttribute('aria-pressed', save.look === k); return b; })), bits = small(`You have ${save.bits} bits. Every game pays out more.`); draw(); if (bare) return h('div', {}, bits, grid); ui.panel('Wardrobe', [bits, grid], [], { wide: true });
 }
 function settings(bare) {
-  const kids = [h('div', {}, 'Graphics', seg({ auto: 'Auto', low: 'Low', medium: 'Medium', high: 'High' }, save.quality, v => { save.quality = v; setQuality(); persist(); })), h('div', { className: 'two' }, h('div', {}, 'Sound', seg({ 1: 'On', 0: 'Off' }, +save.sound, v => { save.sound = v === '1'; if (!save.sound) engine(null); persist(); })), h('div', {}, 'Music', seg({ 1: 'On', 0: 'Off' }, +save.music, v => { save.music = v === '1'; persist(); }))), h('label', {}, 'Look speed', h('input', { type: 'range', min: .4, max: 2, step: .1, value: save.sens, oninput: e => { save.sens = +e.target.value; persist(); } })),
+  const kids = [h('div', {}, 'Graphics', seg({ auto: 'Auto', low: 'Low', medium: 'Medium', high: 'High' }, save.quality, v => { save.quality = v; setQuality(); persist(); })), h('div', {}, 'Light effects', h('div', { className: 'seg fxs' }, ...[['r', 'Reflections'], ['v', 'Light rays'], ['b', 'Bloom'], ['g', 'Colour grade']].map(([k, n]) => { const b = h('button', { textContent: n, onclick: () => { post.sw[k] = post.sw[k] ? 0 : 1; save.fxsw = { ...post.sw }; persist(); b.setAttribute('aria-pressed', !!post.sw[k]); sfx('click'); } }); b.setAttribute('aria-pressed', !!post.sw[k]); return b; }))), h('div', { className: 'two' }, h('div', {}, 'Sound', seg({ 1: 'On', 0: 'Off' }, +save.sound, v => { save.sound = v === '1'; if (!save.sound) engine(null); persist(); })), h('div', {}, 'Music', seg({ 1: 'On', 0: 'Off' }, +save.music, v => { save.music = v === '1'; persist(); }))), h('label', {}, 'Look speed', h('input', { type: 'range', min: .4, max: 2, step: .1, value: save.sens, oninput: e => { save.sens = +e.target.value; persist(); } })),
     small('Keyboard: WASD move, Space jump, Shift dodge, J strike or spin, K heavy, Q throw, R rage, F fly, C camera, Enter chat, P or Esc menu. Gamepads work too.'), small('Robucraft is an independent fan-made project. It is not affiliated with, endorsed by or connected to Roblox Corporation, Mojang or Microsoft.')]; if (bare) return kids; ui.panel('Settings', kids);
 }
 ui.pause = () => {

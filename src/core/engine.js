@@ -5,7 +5,7 @@ import { ui } from './ui.js';
 import { voxelMats } from './voxel.js';
 import { engine as hum } from './audio.js';
 import { uni, loadTextures } from './toy.js';
-import { post } from './post.js';
+import { post, LOOKS } from './post.js';
 import { debris } from './debris.js';
 
 export const G = { mode: null, time: 0, paused: false, camera: new THREE.PerspectiveCamera(62, 1, .1, 420), stop: 0, shake: 0 };
@@ -15,49 +15,49 @@ const sun = new THREE.DirectionalLight(0xffffff, 2), amb = new THREE.HemisphereL
 export function initEngine() {
   const cv = document.getElementById('game');
   renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' });
-  G.renderer = renderer; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 2.2; Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 110 }); sun.shadow.bias = -.0012; sun.shadow.normalBias = .05; setQuality(); resize(); addEventListener('resize', resize); initInput(cv); requestAnimationFrame(loop);
+  G.renderer = renderer; post.sun = sun; Object.assign(post.sw, save.fxsw); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 2.2; Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 110 }); sun.shadow.bias = -.0012; sun.shadow.normalBias = .05; setQuality(); resize(); addEventListener('resize', resize); initInput(cv); requestAnimationFrame(loop);
 }
-export function setQuality() { const m = { low: .7, medium: 1, high: 2, auto: input.touch ? (save.autoR || 1) : 1.5 }[save.quality] || 1.5; const tl = input.touch && save.quality === 'auto'; ratio = Math.min(devicePixelRatio, m); renderer.setPixelRatio(ratio); const lo = save.quality === 'low'; post.ao = !lo && save.quality !== 'medium' && !(tl && !save.autoAO); sun.castShadow = !lo; post.on = !lo; post.samples = save.quality === 'high' ? 4 : devicePixelRatio > 1.4 ? 2 : 4; if (input.touch && save.quality !== 'high' && sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; } resize(); }
+export function setQuality() { const m = { low: .7, medium: 1, high: 2, auto: input.touch ? (save.autoR || 1) : 1.5 }[save.quality] || 1.5; const tl = input.touch && save.quality === 'auto'; ratio = Math.min(devicePixelRatio, m); renderer.setPixelRatio(ratio); const lo = save.quality === 'low'; post.ao = !lo && save.quality !== 'medium' && !(tl && !save.autoAO); sun.castShadow = !lo; post.on = !lo; const full = !tl || save.autoFx !== 0; post.fx.r = post.fx.v = lo || !full ? 0 : 1; post.samples = save.quality === 'high' ? 4 : devicePixelRatio > 1.4 ? 2 : 4; if (input.touch && save.quality !== 'high' && sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; } resize(); }
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); G.camera.aspect = w / h; G.camera.fov = w < h ? 74 : 62; G.camera.updateProjectionMatrix(); }
 
 // Gradient sky drawn on one big sphere, with fog tinted to match the horizon.
 const sunDir = new THREE.Vector3(0, 1, 0);
-const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { top: { value: new THREE.Color() }, bot: { value: new THREE.Color() }, sunC: { value: new THREE.Color() }, dir: { value: new THREE.Vector3(.4, .5, .6) }, stars: { value: 0 }, clouds: { value: 0 }, t: uni.t },
+const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { env: { value: 0 }, gnd: { value: new THREE.Color() }, top: { value: new THREE.Color() }, bot: { value: new THREE.Color() }, sunC: { value: new THREE.Color() }, dir: { value: new THREE.Vector3(.4, .5, .6) }, stars: { value: 0 }, clouds: { value: 0 }, t: uni.t },
   vertexShader: 'varying vec3 v;void main(){v=position;vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=p.xyww;}',
-  fragmentShader: `varying vec3 v;uniform vec3 top,bot,sunC,dir;uniform float stars,clouds,t;float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec3 k=vec3(0.,1.,7.);return mix(mix(fract(sin(dot(i,vec2(12.9,78.2)))*437.5),fract(sin(dot(i+k.yx,vec2(12.9,78.2)))*437.5),f.x),mix(fract(sin(dot(i+k.xy,vec2(12.9,78.2)))*437.5),fract(sin(dot(i+k.yy,vec2(12.9,78.2)))*437.5),f.x),f.y);}float cl(vec2 p){float a=.5,v=0.;for(int i=0;i<5;i++){v+=a*n2(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;a*=.5;}return v;}float h(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
-  void main(){vec3 n=normalize(v);float t=smoothstep(-.02,.55,n.y);vec3 c=mix(bot,top,t);float s=max(dot(n,normalize(dir)),0.);c+=sunC*(pow(s,350.)*1.5+pow(s,9.)*.22);
+  fragmentShader: `varying vec3 v;uniform vec3 top,bot,sunC,dir;uniform float stars,clouds,t,env;uniform vec3 gnd;float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec3 k=vec3(0.,1.,7.);return mix(mix(fract(sin(dot(i,vec2(12.9,78.2)))*437.5),fract(sin(dot(i+k.yx,vec2(12.9,78.2)))*437.5),f.x),mix(fract(sin(dot(i+k.xy,vec2(12.9,78.2)))*437.5),fract(sin(dot(i+k.yy,vec2(12.9,78.2)))*437.5),f.x),f.y);}float cl(vec2 p){float a=.5,v=0.;for(int i=0;i<5;i++){v+=a*n2(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;a*=.5;}return v;}float h(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
+  void main(){vec3 n=normalize(v);float t=smoothstep(-.02,.55,n.y);vec3 c=mix(bot,top,t);float s=max(dot(n,normalize(dir)),0.);c+=sunC*(pow(s,350.)*1.5+pow(s,9.)*.22);if(env>.5){if(n.y<0.)c=mix(bot,gnd,min(1.,-n.y*4.));c+=sunC*pow(s,60.)*9.;}
   if(stars>0.){vec3 g=floor(n*110.);float r=h(g);c+=step(.9975,r)*stars*smoothstep(.0,.35,n.y);}if(clouds>0.&&n.y>.01){vec2 q=n.xz/(n.y+.2)*1.35+vec2(t*.008,t*.003);vec2 L=normalize(dir.xz)*.11;float d=cl(q),e=cl(q+L);float k=smoothstep(.47,.66,d)*smoothstep(.01,.14,n.y)*min(1.,clouds*1.2);float lit=clamp(.62+(d-e)*3.4,0.,1.);vec3 cc=mix(mix(bot,top,.42)*.92+.05,vec3(1.04,1.02,.98)+sunC*.1,lit);cc+=sunC*pow(s,6.)*.35;c=mix(c,cc,k*.95);}gl_FragColor=vec4(c,1.);
   #include <colorspace_fragment>
   }` });
 const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 16), skyMat); sky.frustumCulled = false; sky.renderOrder = -10;
 export const SKIES = {
   day: { top: 0x1f7bf2, bot: 0xb5ecff, sun: 0xfff2cc, si: 2.3, amb: 0xe6f2ff, gnd: 0xd8c7a8, ai: 2, dir: [.45, .75, .35] },
-  sunset: { top: 0x4b3f8f, bot: 0xffb27a, sun: 0xffc27d, si: 2.2, amb: 0xffd9c2, gnd: 0xb88aa8, ai: 1.9, dir: [-.6, .28, -.7] },
-  night: { top: 0x0b1033, bot: 0x2b3a78, sun: 0xa9bcff, si: 1.1, amb: 0x8fa0e8, gnd: 0x5560a8, ai: 2, dir: [.4, .6, -.5], stars: 1 },
-  frost: { top: 0x5a86b8, bot: 0xdcebf5, sun: 0xeaf6ff, si: 1.9, amb: 0xd4e6ff, gnd: 0xb4c6e0, ai: 1.9, dir: [.5, .5, .5] },
-  ember: { top: 0x2b1326, bot: 0xd9552b, sun: 0xffa060, si: 2, amb: 0xffa98a, gnd: 0xa04a48, ai: 2, dir: [-.4, .45, .6] },
-  void: { top: 0x120a2b, bot: 0x5a3a9c, sun: 0xd2b0ff, si: 1.6, amb: 0xb59cf0, gnd: 0x7558c0, ai: 2.1, dir: [.3, .7, .5], stars: 1 },
-  jungle: { top: 0x3f9db0, bot: 0xf4ecc0, sun: 0xffeeb0, si: 2.4, amb: 0xe4f2cc, gnd: 0xa8b078, ai: 1.9, dir: [.5, .7, .2] },
+  sunset: { top: 0x4b3f8f, bot: 0xffb27a, sun: 0xffc27d, si: 2.2, amb: 0xffd9c2, gnd: 0xb88aa8, ai: 1.9, dir: [-.6, .28, -.7], wet: .45, air: 1.15 },
+  night: { top: 0x0b1033, bot: 0x2b3a78, sun: 0xa9bcff, si: 1.1, amb: 0x8fa0e8, gnd: 0x5560a8, ai: 2, dir: [.4, .6, -.5], stars: 1, wet: .8, bloom: .7 },
+  frost: { top: 0x5a86b8, bot: 0xdcebf5, sun: 0xeaf6ff, si: 1.9, amb: 0xd4e6ff, gnd: 0xb4c6e0, ai: 1.9, dir: [.5, .5, .5], wet: .4 },
+  ember: { top: 0x2b1326, bot: 0xd9552b, sun: 0xffa060, si: 2, amb: 0xffa98a, gnd: 0xa04a48, ai: 2, dir: [-.4, .45, .6], air: 1.1, bloom: .6 },
+  void: { top: 0x120a2b, bot: 0x5a3a9c, sun: 0xd2b0ff, si: 1.6, amb: 0xb59cf0, gnd: 0x7558c0, ai: 2.1, dir: [.3, .7, .5], stars: 1, wet: .5, bloom: .65 },
+  jungle: { top: 0x3f9db0, bot: 0xf4ecc0, sun: 0xffeeb0, si: 2.4, amb: 0xe4f2cc, gnd: 0xa8b078, ai: 1.9, dir: [.5, .7, .2], wet: .3, air: 1.3 },
   candy: { top: 0x4d8dff, bot: 0xffc9ea, sun: 0xfff4dc, si: 2.1, amb: 0xfff0fa, gnd: 0xf0b8dc, ai: 2, dir: [.45, .8, -.4] },
-  town: { top: 0x2a86f0, bot: 0xffe6c8, sun: 0xffe2b0, si: 2.7, amb: 0xfff2e0, gnd: 0xc8b890, ai: 1.9, dir: [.55, .62, -.5] },
+  town: { top: 0x2a86f0, bot: 0xffe6c8, sun: 0xffe2b0, si: 2.7, amb: 0xfff2e0, gnd: 0xc8b890, ai: 1.9, dir: [.55, .62, -.5], wet: .12 },
   coast: { top: 0x0f8ff0, bot: 0xaef6ff, sun: 0xfff3c8, si: 2.4, amb: 0xe8fbff, gnd: 0xffd9b8, ai: 2, dir: [.5, .8, -.45] },
-  bazaar: { top: 0xff6a8a, bot: 0xffe08a, sun: 0xffe2a0, si: 2.4, amb: 0xfff0d8, gnd: 0xffa890, ai: 1.9, dir: [-.6, .6, -.5] },
-  jurassic: { top: 0x12a9b8, bot: 0xd9ff9c, sun: 0xfff6b8, si: 2.3, amb: 0xf0ffe0, gnd: 0xb8d078, ai: 1.9, dir: [.5, .8, .4] },
-  orbit: { top: 0x1a0f5c, bot: 0xb03ad8, sun: 0xffd0ff, si: 1.9, amb: 0xd8c8ff, gnd: 0x8a5af0, ai: 2.1, dir: [.4, .8, -.5], stars: 1, clouds: .16 },
-  carnival: { top: 0x3a5cf0, bot: 0xd8f0ff, sun: 0xffffff, si: 2, amb: 0xf0f6ff, gnd: 0xc0d0ff, ai: 2, dir: [-.4, .8, -.5] },
+  bazaar: { top: 0xff6a8a, bot: 0xffe08a, sun: 0xffe2a0, si: 2.4, amb: 0xfff0d8, gnd: 0xffa890, ai: 1.9, dir: [-.6, .6, -.5], air: 1.1 },
+  jurassic: { top: 0x12a9b8, bot: 0xd9ff9c, sun: 0xfff6b8, si: 2.3, amb: 0xf0ffe0, gnd: 0xb8d078, ai: 1.9, dir: [.5, .8, .4], wet: .25, air: 1.1 },
+  orbit: { top: 0x1a0f5c, bot: 0xb03ad8, sun: 0xffd0ff, si: 1.9, amb: 0xd8c8ff, gnd: 0x8a5af0, ai: 2.1, dir: [.4, .8, -.5], stars: 1, clouds: .16, wet: .7, bloom: .65 },
+  neon: { top: 0x0a0f1c, bot: 0x6e5c44, sun: 0x9fb4e0, si: .6, amb: 0x8a9cc8, gnd: 0x5a4a38, ai: 1.7, dir: [.35, .8, -.45], clouds: 0, near: .1, wet: 1, air: .5, bloom: .85, env: .8 },
+  carnival: { top: 0x3a5cf0, bot: 0xd8f0ff, sun: 0xffffff, si: 2, amb: 0xf0f6ff, gnd: 0xc0d0ff, ai: 2, dir: [-.4, .8, -.5], wet: .3 },
 };
 // Reflections: each sky is baked once into a small environment map, so gold, ice and water mirror it.
 const envs = {}, envScene = new THREE.Scene(); let pm; function envFor(name, s) {
-  if (envs[name]) return envs[name]; pm ||= new THREE.PMREMGenerator(renderer); envScene.clear(); const g = new THREE.SphereGeometry(20, 24, 16), k = [], P = g.attributes.position, a = new THREE.Color(s.top), b = new THREE.Color(s.bot), d = new THREE.Color(s.gnd), S = new THREE.Vector3(...s.dir).normalize(), v = new THREE.Vector3(), q = new THREE.Color(), sc = new THREE.Color(s.sun);
-  for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).normalize(); if (v.y >= 0) q.copy(b).lerp(a, Math.min(1, v.y * 1.6)); else q.copy(b).lerp(d, Math.min(1, -v.y * 4)); const h = Math.max(0, v.dot(S)); q.r += sc.r * h ** 24 * 5; q.g += sc.g * h ** 24 * 5; q.b += sc.b * h ** 24 * 5; k.push(q.r, q.g, q.b); } g.setAttribute('color', new THREE.Float32BufferAttribute(k, 3)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })); envScene.add(m); const rt = pm.fromScene(envScene, .02); g.dispose(); return envs[name] = rt.texture;
+  if (envs[name]) return envs[name]; pm ||= new THREE.PMREMGenerator(renderer); envScene.clear(); const u = skyMat.uniforms, m = new THREE.Mesh(new THREE.SphereGeometry(20, 32, 20), skyMat); m.frustumCulled = false; envScene.add(m); u.env.value = 1; u.gnd.value.setHex(s.gnd); const rt = pm.fromScene(envScene, .012, .1, 60); u.env.value = 0; m.geometry.dispose(); envScene.clear(); return envs[name] = rt.texture;
 }
 let base = [2, .6, 0xffffff, 0x888888], fogC = new THREE.Color(), T0 = new THREE.Color(), B0 = new THREE.Color();
 // Dims the day for storms and story beats. k scales the light, g (0..1) tints the sky.
 export function light(k, g = 0) { sun.intensity = base[0] * k; amb.intensity = base[1] * (1 - g * .1); const u = skyMat.uniforms; u.top.value.copy(T0).lerp(fogC.setHex(0x2a2350), g * .8); u.bot.value.copy(B0).lerp(fogC.setHex(0xb0688a), g * .72); if (G.mode?.scene?.fog) G.mode.scene.fog.color.copy(u.bot.value); }
 export const textures = () => loadTextures(document.baseURI, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
 export function setSky(scene, name = 'day', far = 150) {
-  const s = SKIES[name] || SKIES.day; skyMat.uniforms.top.value.setHex(s.top); skyMat.uniforms.bot.value.setHex(s.bot); skyMat.uniforms.sunC.value.setHex(s.sun); skyMat.uniforms.dir.value.set(...s.dir); skyMat.uniforms.stars.value = s.stars || 0; skyMat.uniforms.clouds.value = s.clouds ?? (s.stars ? 0 : 1); scene.environment = envFor(name, s); scene.environmentIntensity = s.env ?? .5;
-  scene.add(sky, sun, sun.target, amb); sun.color.setHex(s.sun); sun.intensity = s.si * .98; sunDir.set(...s.dir).normalize(); sun.position.copy(sunDir).multiplyScalar(52); sun.target.position.set(0, 0, 0); amb.color.setHex(s.amb); amb.groundColor.setHex(s.gnd); amb.intensity = s.ai * .3; scene.fog = new THREE.Fog(s.bot, far * .35, far); base = [sun.intensity, amb.intensity]; T0.setHex(s.top); B0.setHex(s.bot);
+  const s = SKIES[name] || SKIES.day; skyMat.uniforms.top.value.setHex(s.top); skyMat.uniforms.bot.value.setHex(s.bot); skyMat.uniforms.sunC.value.setHex(s.sun); skyMat.uniforms.dir.value.set(...s.dir); skyMat.uniforms.stars.value = s.stars || 0; skyMat.uniforms.clouds.value = s.clouds ?? (s.stars ? 0 : 1); scene.environment = envFor(name, s); scene.environmentIntensity = s.env ?? .5; uni.wet.value = s.wet || 0; post.look = LOOKS[name] || LOOKS.base; post.air = s.air ?? .8; post.bloom = s.bloom ?? .5;
+  scene.add(sky, sun, sun.target, amb); sun.color.setHex(s.sun); sun.intensity = s.si * .98; sunDir.set(...s.dir).normalize(); post.sunDir.copy(sunDir); sun.position.copy(sunDir).multiplyScalar(52); sun.target.position.set(0, 0, 0); amb.color.setHex(s.amb); amb.groundColor.setHex(s.gnd); amb.intensity = s.ai * .3; scene.fog = new THREE.Fog(s.bot, far * (s.near ?? .35), far); base = [sun.intensity, amb.intensity]; T0.setHex(s.top); B0.setHex(s.bot);
 }
 
 // Little cubes for every hit, splash and sparkle, in a single draw call.
@@ -78,7 +78,7 @@ const modes = {}; export const register = (n, f) => modes[n] = f;
 export async function go(name, params = {}) {
   if (busy) return; busy = true; hooks.leave?.(); hum(null); ui.closeAll(); await ui.fade(true, params.title); 
   try {
-    G.mode?.exit?.(); G.mode?.world?.dispose(); G.mode?.scene?.traverse(o => { if (o.isMesh && o.geometry && !o.isInstancedMesh && o !== sky) o.geometry.dispose(); });
+    G.mode?.exit?.(); post.mirror = null; G.mode?.world?.dispose(); G.mode?.scene?.traverse(o => { if (o.isMesh && o.geometry && !o.isInstancedMesh && o !== sky) o.geometry.dispose(); });
     ui.reset(); input.clear(); input.enabled = true; input.wantLock = false; layout([]); G.paused = false; G.stop = 0; G.shake = 0; document.exitPointerLock?.();
     const m = modes[name](); m.name = name; await m.enter(params); G.mode = m; document.body.dataset.mode = name; hooks.placed?.(name, params, m); m.update(1 / 60);
   } catch (e) { console.error(e); busy = false; ui.toast('That world failed to load. Going back to the hub.'); if (name !== 'hub') { await ui.fade(false); return go('hub'); } }
@@ -87,7 +87,7 @@ export async function go(name, params = {}) {
 export function tick(dt) {
   if (!G.mode || busy) return; pollInput(dt);
   if (input.hit('pause') && !ui.modal) ui.pause();
-  if (!G.paused) { let d = dt; if (G.stop > 0) { G.stop -= dt; d = dt * .06; } G.time += d; uni.t.value = G.time; const wp = G.mode.pl?.pos; if (wp) uni.who.value.copy(wp); G.mode.update(d); hooks.tick?.(d); if (sun.castShadow) { const f = G.mode.focus?.() || G.mode.pl?.pos || G.camera.position; sun.target.position.set(Math.round(f.x), Math.round(f.y), Math.round(f.z)); sun.position.copy(sunDir).multiplyScalar(52).add(sun.target.position); } fx.update(d); debris.update(d, G.mode.world); G.mode.world?.flush(2);
+  if (!G.paused) { let d = dt; if (G.stop > 0) { G.stop -= dt; d = dt * .06; } G.time += d; uni.t.value = G.time; post.time = G.time % 600; const wp = G.mode.pl?.pos; if (wp) { uni.who.value.copy(wp); post.ground += (wp.y - post.ground) * Math.min(1, d * 2); } G.mode.update(d); hooks.tick?.(d); if (sun.castShadow) { const f = G.mode.focus?.() || G.mode.pl?.pos || G.camera.position; sun.target.position.set(Math.round(f.x), Math.round(f.y), Math.round(f.z)); sun.position.copy(sunDir).multiplyScalar(52).add(sun.target.position); } fx.update(d); debris.update(d, G.mode.world); G.mode.world?.flush(2);
     sky.position.copy(G.camera.position); if (G.shake > 0) { G.shake = Math.max(0, G.shake - dt * 2.4); const s = G.shake * .35; G.camera.position.x += (Math.random() - .5) * s; G.camera.position.y += (Math.random() - .5) * s; } voxelMats[1].color.setScalar(1.35 + Math.sin(G.time * 2.5) * .07); }
   endInput();
 }
@@ -97,8 +97,8 @@ function loop(t) {
   // Auto quality: lower the resolution when frames run long, raise it again when there is room.
   if (save.quality === 'auto' && G.mode && !busy && t - (loop.q || 0) > 1100) {
     loop.q = t; const max = Math.min(devicePixelRatio, input.touch ? 1.35 : 1.5), slow = avg > 21, room = avg < 17.2; loop.ok = room ? (loop.ok || 0) + 1 : 0; let r = ratio;
-    if (slow) { loop.fail = (loop.fail || 0) + 1; if (post.ao) { post.ao = false; save.autoAO = 0; } else if (ratio > .82) r = Math.max(.8, ratio - .18); else if (post.samples > 0) post.samples = 0; else if (ratio > .62) r = Math.max(.6, ratio - .1); else if (avg > 28 && sun.castShadow) sun.castShadow = false; else if (avg > 32) post.on = false; }
-    else if (loop.ok > 5 && (loop.fail || 0) < 6) { loop.ok = 0; if (ratio < max - .02) r = Math.min(max, ratio + .1); else if (!post.ao && post.on && post.samples) { post.ao = true; save.autoAO = 1; } }
+    if (slow) { loop.fail = (loop.fail || 0) + 1; if (post.fx.r || post.fx.v) { if (post.ao && input.touch) { post.ao = false; save.autoAO = 0; } else if (post.fx.r) post.fx.r = 0; else { post.fx.v = 0; save.autoFx = 0; } } else if (post.ao) { post.ao = false; save.autoAO = 0; } else if (ratio > .82) r = Math.max(.8, ratio - .18); else if (post.samples > 0) post.samples = 0; else if (ratio > .62) r = Math.max(.6, ratio - .1); else if (avg > 28 && sun.castShadow) sun.castShadow = false; else if (avg > 32) post.on = false; }
+    else if (loop.ok > 5 && (loop.fail || 0) < 6) { loop.ok = 0; if (ratio < max - .02) r = Math.min(max, ratio + .1); else if (post.on && !post.fx.v) { post.fx.v = 1; save.autoFx = 1; } else if (post.on && !post.fx.r) post.fx.r = 1; else if (!post.ao && post.on && post.samples) { post.ao = true; save.autoAO = 1; } }
     if (Math.abs(r - ratio) > .01) { ratio = r; save.autoR = +r.toFixed(2); renderer.setPixelRatio(r); resize(); }
   }
   { const f = Math.min(raw / 1000, .05) || .016, e = loop.e = (loop.e ?? f) + (f - (loop.e ?? f)) * .3; loop.debt = (loop.debt || 0) + f - e; const d = Math.max(.004, Math.min(.05, e + loop.debt * .1)); loop.debt -= d - e; tick(d); } if (!G.hide) render();

@@ -2,11 +2,12 @@
 // 28 baked textures (colour, bumps, roughness) onto each face, so blocks, characters and props all share it.
 import * as THREE from 'three';
 export const TX = {}; 'plain grass dirt stone sand wood bark leaves brick snow ice metal gold paving marble fabric skin hair tiles waffle frosting asphalt crust crystal scales plaster panel rubber'.split(' ').forEach((n, i) => TX[n] = i);
+TX.paint = 41; // car paint: lacquer with fine scratches and a clear coat
 TX.turf = 40; // dirt with grass hanging over the top edge
 //            plain grass dirt stone sand wood bark leaf brick snow ice metal gold pave marb fabr skin hair tile waff frost asph crus crys scal plas pan rubb
-const SCALE = [.7, .42, .4, .3, .3, .5, .6, .5, .5, .3, .26, .5, .9, .3, .3, 1.5, 1.6, 1.5, .5, .46, .34, .5, .3, .5, .5, .4, .42, 1.2], BUMP = [.4, 1.1, 1, 1.1, .8, .9, 1.2, 1.2, 1, .7, .6, .8, .5, 1.1, .5, .6, .3, .9, 1.1, 1, .9, .8, 1.2, .9, 1, .8, .9, .8], METAL = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, .75, .92, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, .1, 0, 0, .35, 0];
+const SCALE = [.7, .42, .4, .3, .3, .5, .6, .5, .5, .3, .26, .5, .9, .3, .3, 1.5, 1.6, 1.5, .5, .46, .34, .5, .3, .5, .5, .4, .42, 1.2], BUMP = [.4, 1.1, 1, 1.1, .8, .9, 1.2, 1.2, 1, .7, .6, .8, .5, 1.1, .5, .6, .3, .9, 1.1, 1, .9, .8, 1.2, .9, 1, .8, .9, .8], GLOSS = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, .75, .2, .3, .08, .5, 0, 0, 0, .3, 0, 0, .05, 0, .5, 0, 0, .15, 0], SOAK = [0, 0, .25, .35, 0, .3, 0, 0, .3, 0, 0, .5, .4, .8, .9, 0, 0, 0, .7, 0, 0, 1, 0, .2, 0, 0, .6, .3], METAL = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, .75, .92, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, .1, 0, 0, .35, 0];
 const arr = (n, a) => `const float ${n}[28]=float[28](${a.map(v => v.toFixed(3)).join(',')});`;
-export const uni = { t: { value: 0 }, tA: { value: null }, tD: { value: null }, wind: { value: 1 } };
+export const uni = { t: { value: 0 }, tA: { value: null }, tD: { value: null }, wind: { value: 1 }, wet: { value: 0 } };
 const blank = v => { const t = new THREE.DataArrayTexture(new Uint8Array(28 * 4).fill(v), 1, 1, 28); t.needsUpdate = true; return t; }; uni.tA.value = blank(128); uni.tD.value = blank(128);
 async function strip(url, srgb, max) {
   const im = new Image(); im.src = url; await im.decode(); const N = im.width, n = im.height / N, cv = document.createElement('canvas'); cv.width = N; cv.height = N; const x = cv.getContext('2d', { willReadFrequently: true }), d = new Uint8Array(N * N * 4 * n);
@@ -18,7 +19,7 @@ export async function loadTextures(base, aniso = 4) { try { const [a, d] = await
 export function surface(o = {}, kind = 'prop') { // kind: 'prop' (object space) or 'voxel' (world space with block edges)
   const vox = kind === 'voxel', ter = kind === 'terrain', m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 1, ...o });
   m.onBeforeCompile = s => {
-    s.uniforms.tA = uni.tA; s.uniforms.tD = uni.tD;
+    s.uniforms.tA = uni.tA; s.uniforms.tD = uni.tD; s.uniforms.wet = uni.wet;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aT; attribute vec4 aW; varying vec4 vW; flat varying float vT; varying vec3 vP,vN0,vX,vY,vZ;').replace('#include <begin_vertex>', `#include <begin_vertex>
       vT = aT; vW = aW; vP = position; vN0 = normal; mat3 mm = mat3(1.);
       #ifdef USE_INSTANCING
@@ -29,33 +30,47 @@ export function surface(o = {}, kind = 'prop') { // kind: 'prop' (object space) 
       #endif
       vX = normalMatrix * (mm * vec3(1.,0.,0.)); vY = normalMatrix * (mm * vec3(0.,1.,0.)); vZ = normalMatrix * (mm * vec3(0.,0.,1.));`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      precision highp sampler2DArray; uniform sampler2DArray tA,tD; varying vec4 vW; flat varying float vT; varying vec3 vP,vN0,vX,vY,vZ; ${arr('SC', SCALE)}${arr('BM', BUMP)}${arr('MT', METAL)}
-      vec3 gD; vec3 gT, gB; float gM; float gBump;`)
+      precision highp sampler2DArray; uniform sampler2DArray tA,tD; varying vec4 vW; flat varying float vT; varying vec3 vP,vN0,vX,vY,vZ; ${arr('SC', SCALE)}${arr('BM', BUMP)}${arr('MT', METAL)}${arr('GL', GLOSS)}${arr('SK', SOAK)}uniform float wet; float gG, gWet, gCoat;
+      vec3 gD; vec3 gT, gB; float gM; float gBump; float upF;`)
       .replace('#include <color_fragment>', ter ? `#include <color_fragment>
       { gT = vX; gB = vZ; gM = 0.; gBump = 1.; vec2 uv = vP.xz; vec4 w = vW; vec3 col = vec3(0.); gD = vec3(0.); float sum = 0.; vec2 st = abs(vN0.x) > abs(vN0.z) ? vec2(vP.z, -vP.y) : vec2(vP.x, -vP.y);
         float brk = textureLod(tA, vec3(uv * .11, 2.), 1.).g * 2. - .9; w = clamp((w - .5) * 2.2 + .5 + (w * (1. - w)) * brk * 6., 0., 1.);
         #define LAY(k, L, U, T) if (w[k] > .02) { vec3 q = vec3((U) * SC[L], float(L)); col += w[k] * texture(tA, q).rgb * 2. * T; vec3 d = texture(tD, q).rgb; d.xy = mix(vec2(.5), d.xy, BM[L]); gD += w[k] * d; sum += w[k]; }
         LAY(0, 1, uv, vec3(.2,.5,.11)) LAY(1, 4, uv, vec3(.86,.68,.36)) LAY(2, 3, (vN0.y < .75 ? st : uv), vec3(.42,.38,.4)) LAY(3, 13, uv, vec3(.66,.52,.36))
-        col /= max(sum, .01); gD /= max(sum, .01); float mac = textureLod(tA, vec3(uv * .017, 9.), 2.).r * 2. - .95; float mc2 = textureLod(tA, vec3(uv * .006 + .3, 2.), 1.).g * 2. - .9; col = mix(col, col * vec3(1.35,1.12,.6), clamp(w.x * mc2 * 1.5, 0., .7)); diffuseColor.rgb = diffuseColor.r * col * (1. + mac * 1.2); }` : `#include <color_fragment>
+        col /= max(sum, .01); gD /= max(sum, .01); float mac = textureLod(tA, vec3(uv * .017, 9.), 2.).r * 2. - .95; float mc2 = textureLod(tA, vec3(uv * .006 + .3, 2.), 1.).g * 2. - .9; col = mix(col, col * vec3(1.35,1.12,.6), clamp(w.x * mc2 * 1.5, 0., .7)); diffuseColor.rgb = diffuseColor.r * col * (1. + mac * 1.2); gG = 0.; gCoat = 0.; float pn = textureLod(tA, vec3(uv * .021 + .13, 9.), 2.).r * .75 + textureLod(tA, vec3(uv * .007, 9.), 3.).r * .55; gWet = wet * w.w * smoothstep(.95, .99, vN0.y) * smoothstep(.34, .6, pn + (wet - .7) * .35); diffuseColor.rgb *= 1. - gWet * .45; }` : `#include <color_fragment>
       { vec3 an = abs(vN0); int L = int(vT + .5); vec3 dx = dFdx(vP), dy = dFdy(vP); vec2 uv, ux, uy;
         if (an.y > max(an.x, an.z)) { uv = vP.xz; ux = dx.xz; uy = dy.xz; gT = vX; gB = vZ; } else if (an.x > an.z) { uv = vec2(vP.z, -vP.y); ux = vec2(dx.z, -dx.y); uy = vec2(dy.z, -dy.y); gT = vZ; gB = -vY; } else { uv = vec2(vP.x, -vP.y); ux = vec2(dx.x, -dx.y); uy = vec2(dy.x, -dy.y); gT = vX; gB = -vY; }
+        gCoat = 0.; if (L == 41) { L = 0; gCoat = 1.; }
         if (L == 40) { L = 2; float fr = fract(vP.y); float lip = .62 + .2 * sin(uv.x * 9.) * sin(uv.x * 4.3 + vP.x + vP.z) + .1 * sin(uv.x * 23.); if (fr > lip) { L = 1; diffuseColor.rgb = vec3(.155,.6,.1) * (.75 + fr * .3) * (dot(diffuseColor.rgb, vec3(.33)) / .19); } else diffuseColor.rgb *= smoothstep(-.02, .16, lip - fr) * .45 + .55; }
         float sc = SC[L]; gBump = BM[L];
         #ifdef FIGURE
         sc *= 2.3; 
         #endif
-        vec3 q = vec3(uv * sc, float(L)); vec3 a = textureGrad(tA, q, ux * sc, uy * sc).rgb * 2.; gD = textureGrad(tD, q, ux * sc, uy * sc).rgb; gM = MT[L];
+        vec3 q = vec3(uv * sc, float(L)); vec3 a = textureGrad(tA, q, ux * sc, uy * sc).rgb * 2.; gD = textureGrad(tD, q, ux * sc, uy * sc).rgb; gM = MT[L]; gG = GL[L]; gWet = 0.;
+        if (wet > 0. && an.y > .7) { float pn = textureLod(tA, vec3(uv * .021 + .13, 9.), 2.).r * .75 + textureLod(tA, vec3(uv * .007, 9.), 3.).r * .55; gWet = wet * SK[L] * smoothstep(.34, .6, pn + (wet - .7) * .35); }
         #ifdef FIGURE
         gBump *= .6;
         #endif
         
-        float mac = textureLod(tA, vec3(uv * .031, 9.), 2.).r * 2. - .95; diffuseColor.rgb *= a * (1. + mac * .9);
+        float mac = textureLod(tA, vec3(uv * .031, 9.), 2.).r * 2. - .95; diffuseColor.rgb *= a * (1. + mac * .9) * (1. - gWet * .5);
+        if (gCoat > .5) { vec2 su = mat2(.94, -.34, .34, .94) * uv * vec2(1.1, 26.); vec2 si = floor(su); float sh = fract(sin(dot(si, vec2(41.3, 289.1))) * 43758.5); vec2 sf = fract(su); float sl = step(.955, sh) * smoothstep(.0, .3, sf.x) * smoothstep(1., .5, sf.x) * smoothstep(.5, .1, abs(sf.y - .5)); sl *= 1. - smoothstep(9., 22., length(vViewPosition)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * .45 + .12, sl * .8); gCoat = 1. - sl * .7; }
         ${vox ? `vec3 bf = abs(fract(vP) - .5) * (1. - an); float be = max(bf.x, max(bf.y, bf.z)); float far = 1. - smoothstep(16., 44., length(vViewPosition)); if (L > 2 && L != 4 && L != 9 && L != 7) diffuseColor.rgb *= 1. - smoothstep(.465, .5, be) * .3 * far;` : ''} }`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * clamp(gD.b, .06, 1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = max(metalness, gM);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * clamp(gD.b, .06, 1.); if (gCoat > 0.) roughnessFactor = mix(.5, .13, gCoat); roughnessFactor = mix(roughnessFactor, .05, gWet);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = max(metalness, gM);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      { vec2 nn = (gD.xy * 2. - 1.) * gBump; normal = normalize(normal + gT * nn.x + gB * nn.y); }`)
+      { vec2 nn = (gD.xy * 2. - 1.) * gBump; nn *= 1. - max(gWet, gCoat * .9) * .92; normal = normalize(normal + gT * nn.x + gB * nn.y); }`)
       .replace('#include <opaque_fragment>', `{ float rf = pow(1. - saturate(dot(normal, normalize(vViewPosition))), 3.); outgoingLight += diffuseColor.rgb * rf * .55; }
-      #include <opaque_fragment>`);
+      #if defined(USE_ENVMAP) && defined(STANDARD)
+      if (gCoat > .5) { vec3 V = normalize(vViewPosition); float ff = pow(1. - saturate(dot(normal, V)), 4.); outgoingLight += getIBLRadiance(V, normal, .06) * (.07 + ff * .75) * gCoat; }
+      #endif
+      #include <opaque_fragment>`)
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+      #ifdef OPAQUE
+      { vec3 V = normalize(vViewPosition), U = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz); float ff = pow(1. - saturate(dot(U, V)), 3.), rk = max(gG * smoothstep(.55, .1, roughnessFactor * .8), gWet) * smoothstep(.96, .995, dot(normalize(vNormal), U)) * (.12 + .88 * ff);
+      #ifdef USE_FOG
+      rk *= 1. - smoothstep(fogNear, fogFar, vFogDepth);
+      #endif
+      gl_FragColor.a = 1. - min(rk, .92); }
+      #endif`);
   };
   m.customProgramCacheKey = () => 'surf-' + kind; return m;
 }

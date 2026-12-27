@@ -45,6 +45,7 @@ A Roblox-style game universe that runs in the browser. You crash-land in Robucra
 - **Nitro League**: ten long races, about six minutes each, on karts, monster buggies, hover cars, jet skis, sleds, tigers, elephants, polar bears and raptors. Seven rivals, items to throw, ramps with trick boosts, hurdles, and a track that changes every lap: traffic, falling rocks, nightfall.
 - **Rudra and the Broken Sun**: three chapters of third-person combat with combos, a returning trident, dodge rolls, rage mode, checkpoints and three multi-phase bosses.
 - **Turbo Circuit**: two tracks, five rivals, drifting and boost pads.
+- **Neon Monsoon**: a night courier run through a rain-soaked city. Ten jobs (deliveries, light gates, a scrap van chase), drifting, nitro and near misses. The city is about 13,000 instanced copies in a few dozen draw calls, on streets that are a true planar mirror.
 - **Highway Rider**: an endless motorbike run through four regions with traffic, ramps and near-miss combos.
 - **The Lost Temple**: climbing, a colour puzzle, crumbling tiles, a boulder chase and a timed escape.
 - **Sky Obby**: ten checkpoints of moving, vanishing and spinning platforms.
@@ -105,7 +106,11 @@ npm test         # agent, structures and physics tests (Node 22.15+)
 - **Everything else** is built from soft boxes, tapered cylinders, cones and weathered rock (`src/core/shapes.js`).
 - **Surfaces** use 28 original textures with relief, painted by `tools/bake_textures.py` and projected in the shader.
 - **Foliage** is thousands of small leaf sprays, lit as round crowns and moved by the wind.
-- **Light** combines a sun with soft shadows, sky reflections, ambient occlusion, bloom, colour grading and a focus blur in cutscenes. Quality drops by itself on slower devices.
+- **Light** combines a sun with soft shadows, ambient occlusion and a focus blur in cutscenes, plus:
+  - reflections: screen-space rays on water, ice and wet roads everywhere, a planar mirror in Neon Monsoon, and a sky map with real clouds for metal and car paint
+  - volumetric light: a short march through the shadow map, so shafts fall between trees and buildings
+  - bloom from anything that glows, and a separate colour grade (shadows, middle tones, highlights) for every sky
+  - each of these can be switched off in Settings, and quality drops by itself on slower devices
 - **Physics** runs on [cannon-es](https://github.com/pmndrs/cannon-es) (MIT). Rendering uses [three.js](https://threejs.org) (MIT). Sound and music are synthesised.
 
 ```
