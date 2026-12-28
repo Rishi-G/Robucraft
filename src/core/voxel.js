@@ -158,6 +158,7 @@ export class Body {
       else this.vel.y = 0;
     }
     if (w.height) { const g = w.height(this.pos.x, this.pos.z), p = this.pos; if (p.y <= g || (this.was && this.vel.y <= .5 && p.y - g < .5 && !this.grounded)) { if (p.y < g && g - p.y < 1.2) this.lift -= (g - p.y) * .5; p.y = g; if (this.vel.y < 0) this.vel.y = 0; this.grounded = true; this.on = null; } }
+    if (w.resolve) w.resolve(this, dt);
     this.lift *= Math.exp(-14 * dt);
   }
 }

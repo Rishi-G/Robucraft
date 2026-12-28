@@ -1,12 +1,17 @@
 # Robucraft
 
-A Roblox-style game universe that runs in the browser. You crash-land in Robucraft Town, meet its people and robots, smash, ride and throw things, and help bring the town's dead Core back to life. Portals all over the island lead to platform worlds, a story quest, kart and animal races, a highway ride, a temple raid, and worlds you make yourself with an AI builder.
+A Roblox-style game universe that runs in the browser. You crash-land in Robucraft Town, meet its people and robots, smash, ride and throw things, and help bring the town's dead Core back to life. Portals all over the island lead to platform worlds, ten worlds you can dig to pieces, a story quest, kart and animal races, a highway ride, a temple raid, and worlds you make yourself with an AI builder.
 
 **Play: https://rishi-g.github.io/Robucraft/**
 
 ![Robucraft](assets/cover.jpg)
 
 ![The cast](assets/shot-cast.jpg)
+
+| Paatal: dig all the way down | Ten worlds, ten bosses |
+| --- | --- |
+| ![Khodu the Mole](assets/thumb/p0.jpg) | ![Countess Himani](assets/thumb/p2.jpg) |
+| ![Drill Sergeant 9000](assets/thumb/p6.jpg) | ![Heera, the Living Gem](assets/thumb/p7.jpg) |
 
 | Bharat Yatra: Amer, 1600 | Bharat Yatra: Bombay, 1900 |
 | --- | --- |
@@ -32,6 +37,7 @@ A Roblox-style game universe that runs in the browser. You crash-land in Robucra
 
 ## What's inside
 
+- **Paatal**: ten platform worlds where the ground itself breaks. Punch tunnels, slam straight down, climb any wall, tear out boulders, ride a drill, outrun rising lava, and drop through five or six layers to a boss. The terrain is a density field meshed live with surface nets (`src/core/dig.js`), so every hole is smooth and stays where you dug it.
 - **Robucraft Town**: an open island with eight districts, a main story, side quests, 24 hidden stars, hoverboards, launch pads, and crates you can carry and throw. Portals are spread across the island, each in a place that suits it.
 - **The Scrap King**: a story chapter with directed cutscenes and a flashback. Kabaad steals Bit, a torn map is hidden in four places, and the trail ends on Turtle Rock with a giant mechanical crab.
 - **Physics you can use**: crates stack and topple, barrels roll and float, balls bounce, and red barrels set each other off. Lift anything, throw anything, weigh down a plate, or blow a rock open.
