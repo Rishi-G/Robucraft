@@ -115,6 +115,10 @@ npm start        # http://localhost:8080
 npm test         # agent, structures and physics tests (Node 22.15+)
 ```
 
+## Android app
+
+`android/` packs the whole game into a small full-screen app, so it opens without a connection (rooms still need one). `android/build.sh` builds and signs the APK; its first lines list the tools it needs. Android 7 or newer, with an up-to-date Android System WebView.
+
 ## How it's made
 
 - **Characters and animals** are sculpted in code as blended volumes (`src/core/sculpt.js`, `body.js`, `fauna.js`), turned into one smooth skin each, and bound to a skeleton. Clothes are shells grown from the body, so belts and coats fit every figure. `tools/bake.py` simplifies them with [meshoptimizer](https://github.com/zeux/meshoptimizer) (MIT) and packs them into `assets/bodies.bin`. Run it after changing a character.
