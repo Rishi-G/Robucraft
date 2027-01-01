@@ -1,6 +1,7 @@
 // Rooms without a server of our own. Public MQTT relays are used only to introduce players to each other (two of them on port 443, for strict networks); every
 // message through them is encrypted with a key made from the room code. After that the game talks browser to browser
 // over WebRTC. If a network blocks that, the same encrypted relays carry a slower version of the game.
+import { pack } from './custom.js';
 import { save, persist } from './save.js';
 const RELAYS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://public.cloud.shiftr.io', 'wss://mqtt.eclipseprojects.io/mqtt'], ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }], AB = '23456789ABCDEFGHJKMNPQRSTVWXYZ', enc = new TextEncoder(), dec = new TextDecoder();
 const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), test = local && new URLSearchParams(location.search).get('broker');
@@ -37,7 +38,7 @@ export const net = {
     this.lb = Date.now(); this.beat = setInterval(() => { this.hello(); const t = Date.now(), late = t - this.lb > 9000; this.lb = t; if (late) { for (const p of this.peers.values()) p.last = t; return; } for (const p of this.peers.values()) if (t - p.last > 20000) this.drop(p); }, 4000); setTimeout(() => { if (this.room === code && this.status === 'joining') { this.status = 'blocked'; this.emit('status'); } }, 12000); this.emit('status');
   },
   leave() { if (!this.room) return; this.cast({ t: 'bye' }); const r = this.relays; setTimeout(() => r?.forEach(q => q.close()), 300); clearInterval(this.beat); for (const p of [...this.peers.values()]) this.drop(p, 1); this.room = null; this.status = 'off'; this.emit('status'); },
-  me(ask) { return { t: 'hi', n: this.name, k: save.look, p: this.place, a: ask ? 1 : 0 }; },
+  me(ask) { return { t: 'hi', n: this.name, k: pack(), p: this.place, a: ask ? 1 : 0 }; },
   hello(ask) { if (this.room) this.cast(this.me(ask)); },
   setPlace(p) { if (p === this.place) return; this.place = p; if (this.room) { this.send({ t: 'at', p }); this.hello(); } },
   // ---------- encrypted relay ----------
@@ -49,7 +50,7 @@ export const net = {
     if (o.t === 'hi') { this.meet(p, o); if (o.a) this.hello(); if (!p.pc && this.id < o.f && (p.tries = (p.tries || 0) + 1) < 4) this.call(p); if (!p.wait) p.wait = setTimeout(() => { if (this.peers.get(p.id) === p && !p.open) { p.relay = true; this.ready(p); } }, 9000); }
     else if (o.t === 'offer' || o.t === 'answer') this.sdp(p, o); else if (o.t === 'r' && o.m) this.recv(p, o.m);
   },
-  meet(p, o) { p.name = clean(o.n) || 'Player'; if (typeof o.k === 'string') p.look = o.k.slice(0, 12); if (typeof o.p === 'string') p.place = o.p.slice(0, 60); this.emit('peer', p); },
+  meet(p, o) { p.name = clean(o.n) || 'Player'; if (typeof o.k === 'string') p.look = o.k[0] === '{' ? o.k.slice(0, 480) : o.k.slice(0, 12); if (typeof o.p === 'string') p.place = o.p.slice(0, 60); this.emit('peer', p); },
   ready(p) { if (p.ready) return; p.ready = true; this.emit('join', p); this.emit('peer', p); },
   drop(p, quiet) { this.peers.delete(p.id); clearTimeout(p.wait); try { p.pc?.close(); } catch { } if (p.ready && !quiet) this.emit('left', p); this.emit('gone', p); },
   // ---------- WebRTC ----------

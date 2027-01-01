@@ -8,6 +8,12 @@ A Roblox-style game universe that runs in the browser. You crash-land in Robucra
 
 ![The cast](assets/shot-cast.jpg)
 
+| The town at night | Build your own character |
+| --- | --- |
+| ![Neon portals at night](assets/shot-night.jpg) | ![Dressing room](assets/shot-me.jpg) |
+| **Snow settles, then melts** | **Monsoon in Speed City** |
+| ![Town under snow](assets/shot-snow.jpg) | ![Rain](assets/shot-rain.jpg) |
+
 | Paatal: dig all the way down | Ten worlds, ten bosses |
 | --- | --- |
 | ![Khodu the Mole](assets/thumb/p0.jpg) | ![Countess Himani](assets/thumb/p2.jpg) |
@@ -37,6 +43,9 @@ A Roblox-style game universe that runs in the browser. You crash-land in Robucra
 
 ## What's inside
 
+- **Weather and time of day**: a small simulation (`src/core/weather.js`) of clouds, temperature, wind, rain and fog. Rain fills puddles that mirror the street, below freezing it turns to snow that settles on every surface, hot wind lifts dust, storms bring lightning, and the sun rises and sets. Eight presets, or mix your own with sliders.
+- **Portals**: each gate is cut from its own stone. Inside is a funnel of scattered, bump-mapped texture lit by its own core, with a shaft of light, drifting dust and a glow on the ground (`src/core/portal.js`). Neon signs mark the gates and the roads.
+- **Menu**: Home, Moments, Charts, Chat, Me and More, plus a page for every game. All numbers are counted on your own device. Take photos in any world, ask Bit for a game or for rain (Hindi works too), and dress up in a live 3D dressing room.
 - **Paatal**: ten platform worlds where the ground itself breaks. Punch tunnels, slam straight down, climb any wall, tear out boulders, ride a drill, outrun rising lava, and drop through five or six layers to a boss. The terrain is a density field meshed live with surface nets (`src/core/dig.js`), so every hole is smooth and stays where you dug it.
 - **Robucraft Town**: an open island with eight districts, a main story, side quests, 24 hidden stars, hoverboards, launch pads, and crates you can carry and throw. Portals are spread across the island, each in a place that suits it.
 - **The Scrap King**: a story chapter with directed cutscenes and a flashback. Kabaad steals Bit, a torn map is hidden in four places, and the trail ends on Turtle Rock with a giant mechanical crab.

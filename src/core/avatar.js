@@ -33,6 +33,21 @@ export const LOOKS = {
   shade: { big: 1, jaw: 1.1, foe: 1, tx: { skin: TX.scales }, skin: 0x5b4a86, shirt: 0x2a2140, pants: 0x1c1730, eye: 0xe080ff, horns: 0xb77bff, pads: 0x3a2f5c },
   captain: { jaw: 1.06, skin: 0xc98d62, shirt: 0x2f4fa8, pants: 0xf2ead8, hair: 0x3b1a18, hs: 'short', tricorn: 0x2a2140, coat: 0x2a3f86, trim: 0xffc933, belt: 0xffc933, glove: 0x6b3f22, scarf: 0xffc02e },
 };
+// Things to wear, built from a few shapes and pinned to the head or the back. Head centre is y .32, radius about .3
+const cy = (o = {}) => ({ s: 'cyl', n: 18, ...o }), bl = { s: 'ball', n: 16 }, G_ = undefined;
+export const ACC = {
+  phones: { n: 'Neon headphones', price: 120, at: 'head', hat: 1, l: [[.84, .1, .84, 0, .42, -.02, 0x2a2638, TX.rubber, 0, { s: 'pipe', rx: Math.PI / 2, n: 22 }], ...[-1, 1].flatMap(s => [[.24, .14, .24, s * .375, .28, 0, 0x2a2638, TX.rubber, 0, cy({ rz: Math.PI / 2 })]])], g: [-1, 1].map(s => [.19, .03, .19, s * .455, .28, 0, 0x18e0ff, G_, 0, { s: 'pipe', rz: Math.PI / 2, n: 18 }]) },
+  shades: { n: 'Star shades', price: 80, at: 'head', l: [...[-1, 1].flatMap(s => [[.19, .13, .03, s * .125, .31, .36, 0x15121f, TX.ice, .5], [.03, .03, .32, s * .25, .33, .2, 0xffc933, TX.gold]]), [.1, .03, .03, 0, .34, .365, 0xffc933, TX.gold]] },
+  beanie: { n: 'Pom-pom beanie', price: 90, at: 'head', hat: 1, l: [[.8, .68, .8, 0, .42, -.03, 0xff8a1f, TX.hair, 0, { s: 'dome', n: 22 }], [.84, .15, .84, 0, .46, -.03, 0x4a4668, TX.hair, 0, cy({ n: 24 })], [.2, .2, .2, 0, .8, -.03, 0x4a4668, TX.hair, 0, bl]] },
+  ears: { n: 'Cat ears', price: 110, at: 'head', l: [-1, 1].flatMap(s => [[.2, .28, .1, s * .2, .66, -.02, 0x2a2638, TX.hair, 0, { s: 'cone', n: 4, rz: -s * .3 }], [.11, .17, .1, s * .195, .64, .025, 0xff8fb0, TX.plain, 0, { s: 'cone', n: 4, rz: -s * .3 }]]) },
+  halo: { n: 'Halo', price: 260, at: 'head', l: [], g: [[.56, .05, .56, 0, .9, -.03, 0xffe07a, G_, 0, { s: 'pipe', n: 28 }]] },
+  party: { n: 'Party hat', price: 40, at: 'head', hat: 1, l: [[.38, .52, .38, 0, .8, -.02, 0xff4f87, TX.plain, 0, { s: 'cone', n: 18 }], [.3, .05, .3, 0, .67, -.02, 0xffd23f, TX.plain, 0, cy()], [.18, .05, .18, 0, .84, -.02, 0x18e0ff, TX.plain, 0, cy()], [.12, .12, .12, 0, 1.06, -.02, 0xfff6e0, TX.hair, 0, bl]] },
+  hammer: { n: 'Builder\'s hammer', price: 220, at: 'torso', l: [[.09, 1.25, .09, 0, .95, -.31, 0x8a5a34, TX.wood, 0, cy({ rz: .6 })], [.5, .3, .3, -.36, 1.46, -.31, 0x3a86ff, TX.metal, .2, { rz: .6 }], [.1, .34, .34, -.52, 1.35, -.31, 0xffc933, TX.gold, .2, { rz: .6 }], [.1, .34, .34, -.2, 1.57, -.31, 0xffc933, TX.gold, .2, { rz: .6 }]] },
+  wings: { n: 'Light wings', price: 600, at: 'torso', l: [[.2, .34, .12, 0, 1.02, -.25, 0x4a4668, TX.metal, .4]], g: [-1, 1].flatMap(s => [0, 1, 2, 3, 4].map(i => { const A = .3 + i * .36, l = .98 - i * .13; return [.17, l, .035, s * (.1 + Math.sin(A) * l * .5), 1.06 + Math.cos(A) * l * .5, -.3 - i * .02, [0x18e0ff, 0x5ab0ff, 0x8f84ff, 0xd060e0, 0xff4f87][i], G_, 0, { s: 'cone', n: 6, rz: -s * A }]; })) },
+  jet: { n: 'Jetpack', price: 420, at: 'torso', l: [...[-1, 1].flatMap(s => [[.22, .5, .22, s * .14, .97, -.3, 0xd8dce6, TX.metal, 0, cy()], [.22, .2, .22, s * .14, 1.31, -.3, 0xff3b5c, TX.paint, 0, { s: 'dome', n: 16 }], [.16, .12, .16, s * .14, .67, -.3, 0x3a3648, TX.metal, 0, { s: 'cone', n: 14 }]]), [.16, .3, .1, 0, 1, -.28, 0x3a3648, TX.metal, .3]], g: [-1, 1].map(s => [.1, .2, .1, s * .14, .56, -.3, 0xffa02a, G_, 0, { s: 'cone', n: 12, rx: Math.PI }]) },
+  guitar: { n: 'Guitar', price: 180, at: 'torso', l: [[.44, .1, .4, .1, .82, -.29, 0xc8641e, TX.wood, 0, cy({ rx: Math.PI / 2 })], [.34, .1, .32, -.02, 1.08, -.29, 0xc8641e, TX.wood, 0, cy({ rx: Math.PI / 2 })], [.15, .03, .15, .05, .96, -.35, 0x2a1a10, TX.plain, 0, cy({ rx: Math.PI / 2 })], [.08, .7, .05, -.22, 1.44, -.31, 0x5a3418, TX.wood, .2, { rz: .42 }], [.14, .17, .05, -.39, 1.81, -.31, 0x2a1a10, TX.wood, .2, { rz: .42 }]] },
+};
+function wear(a, keys) { for (const k of keys) { const q = ACC[k]; if (!q) continue; const P = a.parts[q.at]; if (q.l.length) { const m = prop(q.l); m.receiveShadow = false; P.add(m); } if (q.g) P.add(prop(q.g, 1)); } }
 const flatFace = new THREE.PlaneGeometry(.46, .46);
 // Cloth that trails behind: a chain of points with weight, drag and wind
 class Ribbon {
@@ -46,10 +61,10 @@ class Ribbon {
 }
 Ribbon.a = new THREE.Vector3(); Ribbon.s = new THREE.Vector3(); Ribbon.d = new THREE.Vector3();
 const INV = BONES.map(n => new THREE.Matrix4().makeTranslation(...REST[n].map(v => -v))), bodies = new Map();
-export const lookKey = L => JSON.stringify(L, Object.keys(L).filter(k => k !== 'iris').sort().concat(L.tx ? ['skin', 'shirt', 'pants'] : []));
+export const lookKey = L => JSON.stringify(L, Object.keys(L).filter(k => k !== 'iris' && k !== 'acc').sort().concat(L.tx ? ['skin', 'shirt', 'pants'] : []));
 export const normLook = l => { let L = typeof l === 'string' ? LOOKS[l] : l; if (L.eye && !L.foe && L.tx?.skin !== TX.metal) L = { ...L, foe: 1, big: 1.4, jaw: 1.14, tx: L.tx || { skin: TX.stone, shirt: TX.stone }, pads: L.pads || L.belt || L.pants, horns: L.horns || L.band, hs: L.topknot ? 'knot' : L.hs }; return L; };
 // Baked bodies come from assets/bodies.bin. A look that is not in the pack is sculpted on the spot.
-export function bodyFor(L, lod = 0) { const k = lookKey(L); if (!bodies.has(k)) { const g = sculpt(L, 1.7).geo(); bodies.set(k, [g, g]); } const b = bodies.get(k); if (!b[lod].isBufferGeometry) b[lod] = unpack(b[lod]); return b[lod]; }
+export function bodyFor(L, lod = 0) { const k = lookKey(L); if (!bodies.has(k)) { const g = sculpt(L, L.coat || L.helmet ? 1.15 : 1.6).geo(); bodies.set(k, [g, g]); } const b = bodies.get(k); if (!b[lod].isBufferGeometry) b[lod] = unpack(b[lod]); return b[lod]; }
 // The same pack holds the animals
 export function clayFor(k, make) { if (!bodies.has(k)) { const g = make().geo(); bodies.set(k, [g, g]); } const b = bodies.get(k); if (!b[0].isBufferGeometry) b[0] = unpack(b[0]); return b[0]; }
 export const putBody = (k, g) => bodies.set(k, [g, g]);
@@ -70,6 +85,7 @@ export class Avatar {
     this.cloth = []; if (L.scarf) this.cloth.push(new Ribbon(this.group, [.09, 1.23, L.pack ? -.36 : -.16], L.scarf, { n: 7, len: .12, w: .15 })); if (L.cape) this.cloth.push(new Ribbon(this.group, [0, 1.2, -.2], L.cape, { n: 7, len: .15, w: .5 }));
     for (const c of this.cloth) c.an = this.parts.torso; this.fm = new (L.foe || bot ? THREE.MeshBasicMaterial : THREE.MeshStandardMaterial)({ ...(L.foe || bot ? {} : { roughness: .42, envMapIntensity: .8 }), map: faceSheet(L).clone(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }); this.fm.map.repeat.set(.25, 1 / 3); if (L.foe || bot) this.fm.color.setScalar(1.6); this.face = new THREE.Mesh(bot ? flatFace : facePatch(L), this.fm); this.face.position.set(0, .28, 0); this.face.receiveShadow = true; if (bot) this.face.position.set(0, .3, .285); this.parts.head.add(this.face); this.blink = 1 + Math.random() * 3; this.mood = null; this.emo = null; this.lean = 0; this.ly = null;
     const P = this.parts; P.head.scale.setScalar(1.06);
+    if (L.acc) wear(this, L.acc);
     this.hand = new THREE.Group(); this.hand.position.set(.03, -.35, .06); this.parts.armR2.add(this.hand);
     this.shadow = blob(1.1); this.shadow.position.y = .03; this.group.add(this.shadow);
   }

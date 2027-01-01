@@ -5,11 +5,12 @@ import { angle } from './player.js';
 import { MOODS } from './faces.js';
 import { G, go, hooks, fx, confetti } from './engine.js';
 import { net, clean, MAX } from './net.js';
+import { unpackLook } from './custom.js';
 import { ui, h } from './ui.js';
 import { sfx } from './audio.js';
 import { save, persist } from './save.js';
 const ACTS = ['whirl', 'throw', 'roll', 'cheer', 'dance', 'hurt', 'point', 'dig', 'slash1', 'slash2', 'flip', 'tumble', 'mantle', 'talk'], EM = Object.keys(MOODS), num = (v, a, b) => typeof v === 'number' && isFinite(v) ? Math.max(a, Math.min(b, v)) : 0;
-export const lookOf = p => Object.hasOwn(LOOKS, p.look) && !LOOKS[p.look].foe ? p.look : 'rookie';
+export const lookOf = p => unpackLook(p.look) || (p.look !== 'me' && Object.hasOwn(LOOKS, p.look) && !LOOKS[p.look].foe ? p.look : 'rookie');
 export const TINT = ['#ff4f87', '#23b8d8', '#3dbb5e', '#ff8a1f', '#8d5be0', '#e04848', '#c99a12'], tint = p => TINT[[...p.id].reduce((a, c) => a + c.charCodeAt(0), 0) % 7];
 export function tag(text, col = '#2a1a6b') { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 384; c.height = 72; x.font = '40px Lilita, sans-serif'; const w = Math.min(372, x.measureText(text).width + 40); x.fillStyle = col; x.beginPath(); x.roundRect(192 - w / 2, 6, w, 58, 26); x.fill(); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 192, 37, 340); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false, fog: false, toneMapped: false })); s.scale.set(2.3, .43, 1); return s; }
 const PLACE = p => { const [a, b] = p.split(':'); return a === 'hub' ? 'Robucraft Town' : hooks.placeName?.(a, b) || 'Somewhere'; };
@@ -52,6 +53,7 @@ function fill() {
   box.replaceChildren(...kids);
 }
 export function start(code) { if (net.able) net.join(code); else { net.room = code; } if (net.able) history.replaceState(null, '', location.pathname + location.search + '#room=' + code); if (box?.isConnected) fill(); draw(); }
+export function friendsBox() { box = h('div', { className: 'friends' }); queueMicrotask(fill); return box; }
 export function friendsPanel() { box = h('div', { className: 'friends' }); fill(); ui.panel('Play with friends', [box], [], { wide: true }); }
 export function invited(code) { const name = h('input', { value: net.name, maxLength: 14 }); start(code); ui.panel('Your friend is waiting', [h('p', { textContent: 'You are about to join a room in Robucraft Town. Other players see your name and character. There is no open text chat.' }), h('label', {}, 'Your name', name), h('p', { className: 'small', textContent: 'Players connect directly to each other, so only join rooms from people you know.' })], [['Join', () => { net.name = clean(name.value) || net.name; persist(); hooks.leave?.(); }, 'go']], { close: false }); }
 export const nets = { save };

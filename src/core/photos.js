@@ -1,0 +1,7 @@
+// Photos the player takes in the game. They stay in this browser's own storage.
+let db; const mem = [], open = () => db ||= new Promise((ok, no) => { const r = indexedDB.open('robucraft', 1); r.onupgradeneeded = () => r.result.createObjectStore('photos', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const run = async (mode, f) => { const s = (await open()).transaction('photos', mode).objectStore('photos'); return new Promise((ok, no) => { const r = f(s); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }, MAX = 40;
+export async function addPhoto(blob, place, game) { const p = { id: Date.now(), blob, place, game }; try { await run('readwrite', s => s.put(p)); const all = await run('readonly', s => s.getAllKeys()); for (const k of all.sort((a, b) => a - b).slice(0, Math.max(0, all.length - MAX))) await run('readwrite', s => s.delete(k)); } catch { mem.unshift(p); mem.length = Math.min(mem.length, MAX); } return p; }
+export async function photos() { try { return [...(await run('readonly', s => s.getAll())).reverse(), ...mem]; } catch { return [...mem]; } }
+export async function dropPhoto(id) { const i = mem.findIndex(p => p.id === id); if (i >= 0) return void mem.splice(i, 1); try { await run('readwrite', s => s.delete(id)); } catch { } }
+const urls = new WeakMap(); export const photoUrl = p => { if (!urls.has(p.blob)) urls.set(p.blob, URL.createObjectURL(p.blob)); return urls.get(p.blob); };

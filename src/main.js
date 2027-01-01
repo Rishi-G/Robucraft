@@ -1,17 +1,18 @@
 import * as THREE from 'three';
 import { G, hooks, textures, initEngine, go, tick, render, setQuality, setSky, fx, shake } from './core/engine.js';
 import { post } from './core/post.js';
+import { weather, wx, setWeather, setTime, PRESETS, TIMES, describe } from './core/weather.js';
 import { ui, h } from './core/ui.js';
 import { input } from './core/input.js';
 import { save, persist } from './core/save.js';
 import { sfx, music, engine } from './core/audio.js';
-import { Avatar, LOOKS, loadBodies, freshProps } from './core/avatar.js';
+import { Avatar, LOOKS, ACC, prop, loadBodies, freshProps } from './core/avatar.js';
 import { openGame } from './worlds/hub.js';
 import * as dash from './dash.js';
 import { WORLDS } from './worlds/warp.js';
 import { relic } from './worlds/relics.js';
 import { CHAPTERS } from './worlds/story.js';
-import './worlds/racing.js'; import { ERAS } from './worlds/eras.js'; import { rideFor } from './worlds/yatra.js'; import { RACES } from './worlds/grandprix.js'; import { net } from './core/net.js'; import { friendsPanel, invited } from './core/friends.js'; import './worlds/bike.js'; import './worlds/neon.js'; import './worlds/paatal.js'; import { DEPTHS } from './worlds/depths.js'; import './worlds/obby.js'; import './worlds/temple.js';
+import './worlds/racing.js'; import { ERAS } from './worlds/eras.js'; import { rideFor } from './worlds/yatra.js'; import { RACES } from './worlds/grandprix.js'; import { net } from './core/net.js'; import { friendsPanel, friendsBox, invited } from './core/friends.js'; import './worlds/bike.js'; import './worlds/neon.js'; import './worlds/paatal.js'; import { DEPTHS } from './worlds/depths.js'; import './worlds/obby.js'; import './worlds/temple.js';
 import { TERRAINS, SIZES, newSpec, fromCode, toCode } from './worlds/creator.js';
 import { localPlan } from './ai/agent.js';
 
@@ -34,7 +35,27 @@ function open(id) {
   const v = b[id]; ui.panel(t, [ART[id](), h('p', { textContent: d }), small(v == null ? 'No record yet.' : id === 'bike' || id === 'neon' ? `Best ${id === 'neon' ? 'fare' : 'score'} ${v}` : `Best time ${v}s`)], [['Play', () => { go(id, { title: t }); }, 'go']]);
 }
 openGame.fn = open;
-const DEP = { friends: () => friendsPanel(), create: () => createPanel(), wardrobe: () => wardrobe(true), settings: () => settings(true), pic: k => pic(k) };
+import './core/custom.js'; import { addPhoto } from './core/photos.js';
+const slider = (t, k, a, b, u, f = v => v) => { const o = h('b', { textContent: f(wx.want[k]) + u }), i = h('input', { type: 'range', min: a, max: b, step: (b - a) / 100, value: wx.want[k], oninput: () => { const v = { ...wx.want, [k]: +i.value }; o.textContent = f(+i.value) + u; setWeather('mine', v); i.closest('.wxb').querySelectorAll('.w').forEach(e => e.classList.remove('on')); } }); return h('label', { className: 'sl' }, h('span', {}, t, o), i); };
+function weatherBox() {
+  const pct = v => Math.round(v * 100), box = h('div', { className: 'wxb' }), draw = () => box.replaceChildren(h('div', { className: 'cats' }, ...[['auto', { n: 'Auto' }], ...Object.entries(PRESETS)].map(([k, p]) => h('button', { className: 'chp w' + (save.wx.w === k ? ' on' : ''), textContent: p.n, onclick: () => { setWeather(k); sfx('click'); draw(); } }))), h('h3', { textContent: 'Time of day' }), h('div', { className: 'cats' }, ...Object.entries(TIMES).map(([k, n]) => h('button', { className: 'chp' + (save.wx.t === k ? ' on' : ''), textContent: n, onclick: () => { setTime(k); sfx('click'); draw(); } }))), h('h3', { textContent: 'Mix your own' }), h('div', { className: 'sls' }, slider('Temperature', 'temp', -15, 45, '°', Math.round), slider('Clouds', 'cloud', 0, 1, '%', pct), slider('Rain or snow', 'rain', 0, 1, '%', pct), slider('Wind', 'wind', 0, 1, ' km/h', v => Math.round(v * 70)), slider('Fog', 'fog', 0, 1, '%', pct)), small('Below 0° rain turns to snow. Above 36° strong wind lifts dust. Clouds bring the rain.')); draw(); return box;
+}
+function weatherPanel() { if (dash.isOpen()) dash.close(); const m = ui.panel('Weather', [weatherBox()], [], { wide: true }); m.classList.add('gradeui', 'wxp'); G.paused = true; G.live = true; const t = setInterval(() => { if (!m.isConnected) { clearInterval(t); G.live = false; } }, 120); }
+async function weatherLive() { if (G.mode?.name !== 'hub') { dash.close(); await go('hub', { title: 'Robucraft Town' }); } weatherPanel(); }
+// Photo mode: the game keeps running behind a viewfinder
+function photoMode() {
+  dash.isOpen() && dash.close(); const b = document.body, e = h('div', { id: 'finder' }, h('i'), h('div', { className: 'fb' }, h('button', { className: 'chp', textContent: 'Done', onclick: done }), h('button', { id: 'shut', ariaLabel: 'Take the photo', onclick: snap }), h('button', { className: 'chp', textContent: 'Pose', onclick: () => { const a = G.mode.pl?.av, k = ['cheer', 'dance', 'point', 'flip'][n++ % 4]; a?.play(k, 1.6); a?.feel('happy', 2); } }))); let n = 0; b.classList.add('snapping'); b.append(e); sfx('click');
+  function done() { e.remove(); b.classList.remove('snapping'); } addEventListener('hashchange', done, { once: true }); photoMode.done = done;
+  function snap() { render(); document.getElementById('game').toBlob(async f => { if (!f) return; await addPhoto(f, hooks.here?.() || '', gid(G.mode)); ui.toast('Saved to Moments'); }, 'image/jpeg', .88); sfx('tick'); sfx('coin'); e.classList.remove('fl'); void e.offsetWidth; e.classList.add('fl'); }
+}
+// Which game a running world belongs to, so the menu can count plays, minutes and double bits
+const gid = m => !m ? 'town' : ({ hub: 'town', warp: 'w' + m.n, story: 's' + m.n, yatra: 'y' + m.n, league: RACES[m.n]?.id, race: 'r' + (m.ti ?? 0), paatal: 'p' + m.n })[m.name] || m.name;
+let run_ = null; function settle() { if (!run_) return; const s = save.mins ||= {}; s[run_.id] = Math.round((s[run_.id] || 0) + run_.t); const won = Math.min(200, save.bits - run_.b); if (run_.x && won > 0) { save.bits += won; ui.toast(`Double bits day: +${won}`, 3600); } run_ = null; persist(); }
+function counted(m, q) { settle(); const id = m.name === 'race' ? 'r' + (q.track || 0) : m.name === 'story' ? 's' + (q.chapter || 0) : gid(m); (save.plays ||= {})[id] = (save.plays[id] || 0) + 1; run_ = { id, t: 0, b: save.bits, x: id !== 'town' && dash.catOf(id) === dash.doubleCat() }; persist(); }
+// Fireworks over the town on the first nights of the year
+let fwT = 2; const festive = () => { const d = new Date(), q = d.getDate(); return d.getMonth() === 11 && q > 30 || d.getMonth() === 0 && q < 7; }; function fireworks(dt) { if (G.mode.name !== 'hub' || !(wx.hour > 19.2 || wx.hour < 4.5) || !festive() || (fwT -= dt) > 0) return; fwT = .5 + Math.random() * 1.5; const c = G.camera.position, a = Math.random() * 6.28, r = 40 + Math.random() * 25, x = c.x + Math.sin(a) * r, y = 26 + Math.random() * 14, z = c.z + Math.cos(a) * r, col = [0xff4f87, 0xffd23f, 0x18e0ff, 0x4be37a, 0xb87aff][Math.random() * 5 | 0]; fx.burst(x, y, z, col, 46, { v: 11, up: 9, s: .55, l: 1.5, g: 6 }); fx.burst(x, y, z, 0xffffff, 12, { v: 5, up: 4, s: .4, l: .8, g: 5 }); if (Math.random() < .5) sfx('pop'); }
+const worn = () => { const p = G.mode?.pl; if (G.mode?.name === 'hub' && p) { G.mode.scene.remove(p.av.group); p.av = new Avatar(save.look); G.mode.scene.add(p.av.group); p.steps(); if (G.mode.cut) p.av.group.visible = false; } net.announce?.(); };
+const DEP = { weather: (w, t) => { if (w) setWeather(w); if (t) setTime(t); }, weatherBox, weatherLive, friendsBox, grade: () => { dash.close(); setTimeout(gradePanel, 0); }, worn, get NAME() { return NAME; }, get PRICE() { return PRICE; }, friends: () => friendsPanel(), create: () => createPanel(), settings: () => settings(true), pic: k => pic(k) };
 const games = (t = 'home') => dash.open(DEP, t);
 function seg(opts, val, set) { const e = h('div', { className: 'seg' }, ...Object.entries(opts).map(([k, t]) => { const b = h('button', { textContent: t, type: 'button', onclick: () => { for (const c of e.children) c.setAttribute('aria-pressed', c === b); set(k); sfx('click'); } }); b.setAttribute('aria-pressed', String(k) === String(val)); return b; })); return e; }
 function createPanel() {
@@ -46,14 +67,12 @@ function createPanel() {
 function codePanel() { const t = h('textarea', { rows: 5, placeholder: 'Paste a share link or world code' }); ui.panel('Open a world code', [t], [['Open', () => { fromCode(t.value).then(s => { ui.closeAll(); go('create', { spec: s, title: s.name }); }).catch(() => ui.toast('That code doesn\'t look right. Copy the whole thing and try again.')); return false; }, 'go']]); }
 
 // Outfit pictures are rendered once with the game's own renderer
-const pics = {}; function pic(k) {
-  if (pics[k]) return pics[k]; const R = k[0] === '#' ? relic(+k.slice(1)) : null; const n = 160, rt = new THREE.WebGLRenderTarget(n, n, { samples: 4 }), s = new THREE.Scene(), a = R ? { group: R, shadow: {}, update() { } } : new Avatar(k), cam = new THREE.PerspectiveCamera(28, 1, .1, 20), l = new THREE.DirectionalLight(0xffffff, 1.7); l.position.set(1, 2, 3); s.add(a.group, l, new THREE.AmbientLight(0xffffff, 1.1)); s.environment = G.mode?.scene?.environment || null; s.environmentIntensity = .5; a.shadow.visible = false; a.group.rotation.y = .5; cam.position.set(0, 1.5, 5); cam.lookAt(0, 1.05, 0); if (R) { cam.position.set(0, 1.5, 3.4); cam.lookAt(0, .56, 0); } a.update(.01, { wave: k === 'rookie' });
+const gearPic = k => { const q = ACC[k], g = new THREE.Group(), i = new THREE.Group(); if (q.l.length) i.add(prop(q.l)); if (q.g) i.add(prop(q.g, 1)); const b = new THREE.Box3().setFromObject(i), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()); i.position.copy(c).negate(); g.add(i); g.scale.setScalar(1.25 / Math.max(s.x, s.y, s.z)); g.position.y = .56; const o = new THREE.Group(); o.add(g); return o; };
+const pics = {}; function pic(w) {
+  const k = w === 'me' ? 'me' + JSON.stringify(save.me || 0) : w; if (pics[k]) return pics[k]; if (w === 'me') for (const q in pics) if (q.startsWith('me')) delete pics[q]; const R = k[0] === '#' ? relic(+k.slice(1)) : k[0] === '@' ? gearPic(k.slice(1)) : null; const n = 160, rt = new THREE.WebGLRenderTarget(n, n, { samples: 4 }), s = new THREE.Scene(), a = R ? { group: R, shadow: {}, update() { } } : new Avatar(w), cam = new THREE.PerspectiveCamera(28, 1, .1, 20), l = new THREE.DirectionalLight(0xffffff, 1.7); l.position.set(1, 2, 3); s.add(a.group, l, new THREE.AmbientLight(0xffffff, 1.1)); s.environment = G.mode?.scene?.environment || null; s.environmentIntensity = .5; a.shadow.visible = false; a.group.rotation.y = k[0] === '@' ? (ACC[k.slice(1)].at === 'torso' ? 2.75 : .45) : .5; cam.position.set(0, 1.5, 5); cam.lookAt(0, 1.05, 0); if (R) { cam.position.set(0, 1.5, 3.4); cam.lookAt(0, .56, 0); } a.update(.01, { wave: k === 'rookie' });
   const r = G.renderer, buf = new Uint8Array(n * n * 4), ca = r.getClearAlpha(); r.setClearAlpha(0); r.setRenderTarget(rt); r.clear(); r.render(s, cam); r.readRenderTargetPixels(rt, 0, 0, n, n, buf); r.setRenderTarget(null); r.setClearAlpha(ca); rt.dispose(); const c = h('canvas', { width: n, height: n }), x = c.getContext('2d'), d = x.createImageData(n, n); for (let y = 0; y < n; y++) for (let i = 0; i < n; i++) { const p = ((n - 1 - y) * n + i) * 4, q = (y * n + i) * 4; for (let j = 0; j < 3; j++) d.data[q + j] = 255 * (buf[p + j] / 255) ** (1 / 2.2); d.data[q + 3] = buf[p + 3]; } x.putImageData(d, 0, 0); return pics[k] = c.toDataURL();
 }
 const PRICE = { rookie: 0, rudra: 0, explorer: 150, racer: 150, ninja: 250, robot: 300, astronaut: 400, dino: 500, royal: 900, captain: 1200 }, NAME = { rookie: 'Rookie', rudra: 'Rudra', explorer: 'Explorer', racer: 'Racer', ninja: 'Ninja', robot: 'Robot', astronaut: 'Astronaut', dino: 'Dino', royal: 'Royal', captain: 'Captain' };
-function wardrobe(bare) {
-  const grid = h('div', { className: 'looks' }), draw = () => grid.replaceChildren(...Object.keys(PRICE).map(k => { const own = save.owned.includes(k), b = h('button', { onclick: () => { if (!own) { if (save.bits < PRICE[k]) { ui.toast(`You need ${PRICE[k] - save.bits} more bits`); return; } save.bits -= PRICE[k]; save.owned.push(k); sfx('win'); } save.look = k; persist(); sfx('click'); const p = G.mode?.pl; if (G.mode?.name === 'hub' && p) { G.mode.scene.remove(p.av.group); p.av = new Avatar(k); G.mode.scene.add(p.av.group); p.steps(); if (G.mode.cut) p.av.group.visible = false; } const pf = document.querySelector('.prof img'); if (pf) pf.src = pic(k); draw(); bits.textContent = `You have ${save.bits} bits. Every game pays out more.`; } }, h('img', { src: pic(k), alt: '' }), h('span', { textContent: `${NAME[k]}${own ? '' : ` ${PRICE[k]} bits`}` })); b.setAttribute('aria-pressed', save.look === k); return b; })), bits = small(`You have ${save.bits} bits. Every game pays out more.`); draw(); if (bare) return h('div', {}, bits, grid); ui.panel('Wardrobe', [bits, grid], [], { wide: true });
-}
 // Colour grading by hand: three wheels and three sliders over a live view of the game
 const G0 = () => ({ s: [0, 0], m: [0, 0], h: [0, 0], sat: 1, con: 1, exp: 1 }), PRE = { Game: null, Cinema: { s: [-.55, -.1], m: [.32, .22], h: [.3, .24], sat: 1.02, con: 1.1, exp: 1 }, Warm: { s: [.2, .1], m: [.3, .22], h: [.35, .3], sat: 1.08, con: 1.02, exp: 1.03 }, Cool: { s: [-.3, -.4], m: [-.2, -.24], h: [-.1, -.1], sat: .98, con: 1.05, exp: 1 }, Vivid: { s: [0, 0], m: [0, 0], h: [0, 0], sat: 1.35, con: 1.08, exp: 1.04 }, Old: { s: [.25, .12], m: [.25, .18], h: [.3, .24], sat: .45, con: 1.06, exp: 1 } };
 function gradePanel() {
@@ -71,15 +90,15 @@ function settings(bare) {
 }
 ui.pause = () => {
   if (ui.modal || !G.mode) return; if (dash.isOpen()) return; G.paused = true; engine(null); const extra = ui.onPause?.() || [], n = G.mode.name, dlg = document.getElementById('dialog'); if (!dlg.hidden) { G.paused = false; return; }
-  ui.panel('Paused', [], [['Keep playing', () => { }, 'go'], ['Play with friends', () => { setTimeout(friendsPanel, 0); }, 'teal'], ...extra, ...(n !== 'hub' ? [['Back to town', () => { go('hub', { from: n === 'warp' ? 'w' + G.mode.n : n === 'league' ? 'gp' + G.mode.n : n === 'yatra' ? 'y' + G.mode.n : n === 'paatal' ? 'p' + G.mode.n : n }); }]] : []), ['Dashboard', () => { setTimeout(() => games(), 0); }, 'teal'], ['Avatar', () => { setTimeout(() => wardrobe(), 0); }], ['Settings', () => { setTimeout(() => settings(), 0); }]]);
+  ui.panel('Paused', [], [['Keep playing', () => { }, 'go'], ['Play with friends', () => { setTimeout(friendsPanel, 0); }, 'teal'], ...extra, ...(n !== 'hub' ? [['Back to town', () => { go('hub', { from: n === 'warp' ? 'w' + G.mode.n : n === 'league' ? 'gp' + G.mode.n : n === 'yatra' ? 'y' + G.mode.n : n === 'paatal' ? 'p' + G.mode.n : n }); }]] : []), ['Menu', () => { setTimeout(() => games(), 0); }, 'teal'], ['Take a photo', () => { setTimeout(photoMode, 0); }], ...(wx.on ? [['Weather', () => { setTimeout(weatherPanel, 0); }]] : []), ['Character', () => { setTimeout(() => games('me'), 0); }], ['Settings', () => { setTimeout(() => settings(), 0); }]]);
 };
 ui.unpause = () => { if (dash.isOpen()) { input.enabled = false; return; } G.paused = false; };
 document.getElementById('netchip').onclick = () => { if (!ui.modal) friendsPanel(); };
 document.getElementById('pausebtn').onclick = e => { e.currentTarget.blur(); sfx('click'); if (ui.modal) ui.modal.shut?.(); else ui.pause(); };
-document.addEventListener('visibilitychange', () => { if (document.hidden) { persist(); if (G.mode && !net.list().length && !['hub', 'create'].includes(G.mode.name) && !ui.modal) ui.pause(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (run_) { (save.mins ||= {})[run_.id] = Math.round((save.mins[run_.id] || 0) + run_.t); run_.t = 0; } persist(); if (G.mode && !net.list().length && !['hub', 'create'].includes(G.mode.name) && !ui.modal) ui.pause(); } });
 
 // Where each player is, and how to follow a friend there
-hooks.fresh = freshProps; hooks.placed = (n, q, m) => net.setPlace({ hub: 'hub', yatra: 'yatra:' + m.n, league: 'league:' + m.n, warp: 'warp:' + m.n, create: 'create:' + m.sid }[n] || 'solo:' + n);
+hooks.fresh = freshProps; hooks.weather = weather; hooks.placed = (n, q, m) => { counted(m, q); return net.setPlace({ hub: 'hub', yatra: 'yatra:' + m.n, league: 'league:' + m.n, warp: 'warp:' + m.n, create: 'create:' + m.sid }[n] || 'solo:' + n); }; { const t = hooks.tick; hooks.tick = d => { t?.(d); if (run_) run_.t += d; fireworks(d); }; }
 hooks.placeName = (a, b) => a === 'yatra' ? ERAS[b]?.name : a === 'league' ? RACES[b]?.name : a === 'warp' ? WORLDS[b]?.name : a === 'paatal' ? DEPTHS[b]?.name : a === 'create' ? 'Building a world' : INFO[b]?.[0] || 'Another game'; hooks.mount = k => rideFor(k);
 hooks.visit = (a, b, p) => { const q = p.buf.at(-1); if (a === 'hub') go('hub', { at: q }); else if (a === 'yatra' && ERAS[b]) go('yatra', { era: +b, at: q, step: p.ye === +b ? p.ys : null, title: ERAS[b].name }); else if (a === 'league' && RACES[b]) go('league', { race: +b, title: RACES[b].name }); else if (a === 'warp' && WORLDS[b]) go('warp', { world: +b, title: WORLDS[b].name }); else if (a === 'create') { ui.toast(`Loading ${p.name}'s world`); p.code = []; net.send({ t: 'want' }, p); } else ui.toast(`${p.name} is in a one-player game. Say hello from here.`); };
 net.on('m:want', async p => { const m = G.mode; if (m?.name !== 'create') return; m.store(true); try { const c = await toCode({ ...m.spec, sid: m.sid }), n = Math.ceil(c.length / 15000); if (n > 60) return; for (let i = 0; i < n; i++) net.send({ t: 'world', i, n, c: c.slice(i * 15000, i * 15000 + 15000), sid: m.sid }, p); } catch (e) { console.error(e); } });
@@ -96,6 +115,6 @@ async function boot() {
   const rc = roomOf(); await go('hub'); if (rc) invited(rc); else games();
 }
 // Small handle used by the automated tests
-globalThis.RC = { net, G, go, tick, render, ui, input, save, open, games, createPanel, wardrobe, dash };
-hooks.leave = () => dash.close();
+globalThis.RC = { wx, setWeather, setTime, net, G, go, tick, render, ui, input, save, open, games, createPanel, photoMode, weatherPanel, dash };
+hooks.leave = () => { photoMode.done?.(); G.live = false; dash.close(); };
 boot();
