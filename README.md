@@ -14,6 +14,12 @@ A Roblox-style game universe that runs in the browser. You crash-land in Robucra
 | **Snow settles, then melts** | **Monsoon in Speed City** |
 | ![Town under snow](assets/shot-snow.jpg) | ![Rain](assets/shot-rain.jpg) |
 
+| Monsoon Nine: twelve flying suits | Vritra, a serpent as long as the bay |
+| --- | --- |
+| ![Kingfisher suit](assets/thumb/n0.jpg) | ![The serpent](assets/thumb/g/n5.jpg) |
+| **Cars you can get into and crash** | **The Lamp and the Hush: face the Siren** |
+| ![Cars](assets/shot-cars.jpg) | ![Villain fight](assets/shot-siren.jpg) |
+
 | Paatal: dig all the way down | Ten worlds, ten bosses |
 | --- | --- |
 | ![Khodu the Mole](assets/thumb/p0.jpg) | ![Countess Himani](assets/thumb/p2.jpg) |
@@ -47,7 +53,7 @@ A Roblox-style game universe that runs in the browser. You crash-land in Robucra
 - **Portals**: each gate is cut from its own stone. Inside is a funnel of scattered, bump-mapped texture lit by its own core, with a shaft of light, drifting dust and a glow on the ground (`src/core/portal.js`). Neon signs mark the gates and the roads.
 - **Menu**: Home, Moments, Charts, Chat, Me and More, plus a page for every game. All numbers are counted on your own device. Take photos in any world, ask Bit for a game or for rain (Hindi works too), and dress up in a live 3D dressing room.
 - **Paatal**: ten platform worlds where the ground itself breaks. Punch tunnels, slam straight down, climb any wall, tear out boulders, ride a drill, outrun rising lava, and drop through five or six layers to a boss. The terrain is a density field meshed live with surface nets (`src/core/dig.js`), so every hole is smooth and stays where you dug it.
-- **Robucraft Town**: an open island with eight districts, a main story, side quests, 24 hidden stars, hoverboards, launch pads, and crates you can carry and throw. Portals are spread across the island, each in a place that suits it.
+- **Robucraft Town**: an open island with eight districts, a main story, side quests, 24 hidden stars, cars, hoverboards, launch pads, and crates you can carry and throw. Portals are spread across the island, each in a place that suits it.
 - **The Scrap King**: a story chapter with directed cutscenes and a flashback. Kabaad steals Bit, a torn map is hidden in four places, and the trail ends on Turtle Rock with a giant mechanical crab.
 - **Physics you can use**: crates stack and topple, barrels roll and float, balls bounce, and red barrels set each other off. Lift anything, throw anything, weigh down a plate, or blow a rock open.
 - **Emotions**: twelve painted expressions with matching body language. Townsfolk have moods. Answer them with the emote wheel and friendships grow.
@@ -55,7 +61,9 @@ A Roblox-style game universe that runs in the browser. You crash-land in Robucra
 - **Walls that really break**: walls are made of separate bricks. A hit knocks out the bricks near it with the force and direction of the blow, unsupported bricks above fall, and the pieces tumble, bounce and raise dust.
 - **Dashboard**: every game on one screen, with progress, daily quests, badges, levels and avatars.
 - **Warp Run**: five platform worlds with rails to grind, cannons, walls to smash, combos and four bosses. Smash every crate for the gem, beat the clock for the ribbon, and rescue lost bots. One world is a chase you run toward the screen.
-- **Bharat Yatra**: eleven stops through India, on their own island. It opens with the age of legends, then moves through Amer 1600, Calcutta 1880, Bombay 1900, Delhi 1950, Bangalore 2000, Hyderabad 2005, Delhi 2010, Varanasi 2015, Mumbai 2025 and Sriharikota 2026. Every city has its own streets, people, vehicles and landmark to rebuild, seven or eight tasks (about seven minutes or more), five postcards of real history and a quiz.
+- **The Lamp and the Hush** (Bharat Yatra): eleven cities of India, one story. A copper lamp passes from keeper to keeper, from the age of legends to a rocket in 2026, while a silence called the Hush eats whatever nobody remembers. Directed scenes, battles with shadows, car and horse chases, escapes down the street, landmarks you win back wave by wave, and four villains (the Clerk, the Siren, the Echo and the Hush), each with moves and a reason of their own. Five postcards of real history in every city.
+- **Monsoon Nine**: a flying game. Tara's grandmother hid nine rescue suits in a lighthouse, each shaped after an animal of India. Twelve suits with their own guns and powers, six missions, falling people to catch, a duel, and a serpent made of swallowed rain.
+- **Cars**: hatchbacks, saloons, an SUV, a sports car, vans, buses and auto-rickshaws with curved bodywork, real wheel arches, glass cabins and seats (`src/core/cars.js`). Get into any of them in town or in the India worlds. They grip, drift, lean over the ground, dent the mood of anything they hit, and push parked cars aside (`src/core/drive.js`).
 - **Play with friends**: make a room, send the link, and up to eight players share the town, the history levels, the races and the building worlds. Tasks count for everyone, friends take real places on the grid, and blocks appear for everybody at once.
 - **Nitro League**: ten long races, about six minutes each, on karts, monster buggies, hover cars, jet skis, sleds, tigers, elephants, polar bears and raptors. Seven rivals, items to throw, ramps with trick boosts, hurdles, and a track that changes every lap: traffic, falling rocks, nightfall.
 - **Rudra and the Broken Sun**: three chapters of third-person combat with combos, a returning trident, dodge rolls, rage mode, checkpoints and three multi-phase bosses.

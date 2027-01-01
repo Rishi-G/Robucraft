@@ -2,8 +2,15 @@
 import * as THREE from 'three';
 import { surface } from './toy.js';
 export class Terrain {
-  constructor(size, H, paint) { this.size = size; this.height = H; this.paint = paint; this.boxes = []; this.group = new THREE.Group(); this.sx = 1; this.mat = surface({}, 'terrain'); }
+  constructor(size, H, paint) { this.size = size; this.height = H; this.paint = paint; this.boxes = []; this.solids = []; this.group = new THREE.Group(); this.sx = 1; this.mat = surface({}, 'terrain'); }
   solid() { return false; } get() { return 0; } at() { return 0; } flush() { } dispose() { this.group.traverse(o => o.geometry?.dispose()); }
+  // Cars, people and anything else that turns or moves: oriented boxes {x, z, yaw, hw, hl, y0, y1, vx, vz, off}
+  resolve(b, dt) {
+    const p = b.pos, r = b.hw; for (const s of this.solids) { if (s.off || s === b.self) continue; const dx = p.x - s.x, dz = p.z - s.z, R = s.hw + s.hl + r + .3; if (dx * dx + dz * dz > R * R || p.y >= s.y1 + .02 || p.y + b.h <= s.y0) continue;
+      const S = Math.sin(s.yaw), C = Math.cos(s.yaw), lx = dx * C - dz * S, lz = dx * S + dz * C, ox = s.hw + r - Math.abs(lx), oz = s.hl + r - Math.abs(lz); if (ox <= 0 || oz <= 0) continue;
+      if (!s.soft && b.vel.y <= .5 && p.y > s.y1 - (.5 + Math.max(0, -b.vel.y) * dt) && ox > .1 && oz > .1) { p.y = s.y1; b.vel.y = 0; b.grounded = true; b.on = s; continue; }
+      let nx = 0, nz = 0; if (ox < oz) nx = (Math.sign(lx) || 1) * ox; else nz = (Math.sign(lz) || 1) * oz; const wx = nx * C + nz * S, wz = -nx * S + nz * C, k = s.soft ? Math.min(1, dt * 14) : 1, X = p.x + wx * k, Z = p.z + wz * k; if (!b.hit(this, X, p.y + .02, Z)) { p.x = X; p.z = Z; } const l = Math.hypot(wx, wz) || 1, v = (b.vel.x * wx + b.vel.z * wz) / l; if (v < 0) { b.vel.x -= wx / l * v; b.vel.z -= wz / l * v; } b.wall = b.wall || !s.soft; s.bump = 1; }
+  }
   top(x, z) { return this.height(x, z); }
   build(step = 1.6, chunk = 40) {
     const S = this.size / 2; for (let cx = -S; cx < S; cx += chunk) for (let cz = -S; cz < S; cz += chunk) {

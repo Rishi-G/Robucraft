@@ -76,12 +76,15 @@ export function setSky(scene, name = 'day', far = 150) {
   const s = SKIES[name] || SKIES.day; sky.name = name; sky.far = far; sky.hour = null; lk = 1; lg = 0; envKey = ''; scene.fog = new THREE.Fog(s.bot, far * (s.near ?? .35), far); scene.add(skyBall, sun, sun.target, amb); uni.wet.value = s.wet || 0; relight.sc = scene; const m = G.mode; G.mode = null; relight(); G.mode = m; sun.position.copy(sunDir).multiplyScalar(52); sun.target.position.set(0, 0, 0);
 }
 
-// Little cubes for every hit, splash and sparkle, in a single draw call.
+// Soft round sparks for every hit, splash and sparkle, in a single draw call. They stretch along their flight.
+const sparkMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'varying vec2 q;varying vec3 c;void main(){q=uv-.5;c=instanceColor;vec4 m=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);vec3 d=mat3(modelViewMatrix)*vec3(instanceMatrix[1]);float l=length(d.xy),s=length(instanceMatrix[0].xyz);vec2 a=l>1e-4?d.xy/l:vec2(0.,1.);m.xy+=(vec2(a.y,-a.x)*position.x*s+a*position.y*(s+min(l,s*2.5)))*1.9;gl_Position=projectionMatrix*m;}', fragmentShader: `varying vec2 q;varying vec3 c;void main(){float d=length(q)*2.;if(d>1.)discard;float k=smoothstep(1.,.15,d),h=smoothstep(.55,.0,d);gl_FragColor=vec4(c*(1.+h*.5)+h*.28,k*.92);
+  #include <colorspace_fragment>
+  }` });
 const PN = 560; export const fx = {
   mesh: null, list: Array.from({ length: PN }, () => ({ l: 0 })), i: 0, m: new THREE.Matrix4(), c: new THREE.Color(),
-  init(scene) { if (!this.mesh) { this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), PN); this.mesh.frustumCulled = false; for (let i = 0; i < PN; i++) this.mesh.setColorAt(i, this.c.setHex(0xffffff)); } for (const p of this.list) p.l = 0; scene.add(this.mesh); debris.init(scene); this.update(0); },
+  init(scene) { if (!this.mesh) { this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), sparkMat, PN); this.mesh.renderOrder = 6; this.mesh.frustumCulled = false; for (let i = 0; i < PN; i++) this.mesh.setColorAt(i, this.c.setHex(0xffffff)); } for (const p of this.list) p.l = 0; scene.add(this.mesh); debris.init(scene); this.update(0); },
   burst(x, y, z, color, n = 10, { v = 5, up = 3, s = .14, l = .6, g = 14 } = {}) { for (let k = 0; k < n; k++) { const i = this.i = (this.i + 1) % PN, p = this.list[i]; Object.assign(p, { x, y, z, vx: (Math.random() - .5) * v * 2, vy: Math.random() * up + up * .3, vz: (Math.random() - .5) * v * 2, l: l * (.6 + Math.random() * .6), m: l, s: s * (.6 + Math.random() * .8), g }); this.mesh.setColorAt(i, this.c.setHex(color)); } this.mesh.instanceColor.needsUpdate = true; },
-  update(dt) { this.list.forEach((p, i) => { if (p.l > 0) { p.l -= dt; p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; const s = p.s * Math.min(1, Math.max(0, p.l / p.m) * 2); this.m.makeScale(s, s, s).setPosition(p.x, p.y, p.z); } else this.m.makeScale(0, 0, 0); this.mesh.setMatrixAt(i, this.m); }); this.mesh.instanceMatrix.needsUpdate = true; },
+  update(dt) { this.list.forEach((p, i) => { if (p.l > 0) { p.l -= dt; p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; const s = p.s * Math.min(1, Math.max(0, p.l / p.m) * 2); const e = this.m.makeScale(s, s, s).setPosition(p.x, p.y, p.z).elements; e[4] = p.vx * .05; e[5] = p.vy * .05; e[6] = p.vz * .05; } else this.m.makeScale(0, 0, 0); this.mesh.setMatrixAt(i, this.m); }); this.mesh.instanceMatrix.needsUpdate = true; },
 };
 export const PARTY = [0xff4f87, 0xffd23f, 0x23c9ff, 0x4be37a, 0xa86bff, 0xff8a1f];
 export const confetti = (x, y, z, n = 40, v = 6) => { for (let i = 0; i < n; i++) fx.burst(x, y, z, PARTY[i % 6], 1, { v, up: 9, s: .2, l: 1.3, g: 11 }); };
