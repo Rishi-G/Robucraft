@@ -20,7 +20,8 @@
 <canvas id="game" aria-label="Robucraft game view"></canvas>
 <div id="hud">
   <div id="h-tl"><div class="bar hp" id="h-hp" hidden><i></i></div><div class="bar rage" id="h-rage" hidden><i></i></div><div class="chip" id="h-left" hidden></div></div>
-  <div id="h-tr"><button class="chip" id="netchip" hidden></button><div class="chip" id="h-right" hidden></div><button id="pausebtn" aria-label="Menu"><i></i><i></i><i></i></button></div>
+  <div id="h-tr"><div class="chip" id="h-right" hidden></div><button id="pausebtn" aria-label="Menu"><i></i><i></i><i></i></button></div>
+  <div id="who"></div>
   <div id="boss" hidden><span id="bossname"></span><div><i></i></div></div>
   <div id="h-center" hidden></div>
   <div id="hint" hidden></div>
@@ -31,6 +32,6 @@
 <div id="dialog" hidden><b id="dwho"></b><p id="dtext"></p><span>Tap to continue</span></div>
 <div id="fade" class="on"><b id="fadetitle">Robucraft</b><span>Painting textures</span></div>
 <noscript>Robucraft needs JavaScript.</noscript>
-<script type="module" src="src/main.js"></script>
+<script type="module" src="src/start.js"></script>
 </body>
 </html>
