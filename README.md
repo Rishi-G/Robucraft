@@ -2,7 +2,7 @@
 
 A Roblox-style game universe that runs in the browser. You crash-land in Robucraft Town, meet its people and robots, smash, ride and throw things, and help bring the town's dead Core back to life. Portals all over the island lead to platform worlds, ten worlds you can dig to pieces, a story quest, kart and animal races, a highway ride, a temple raid, and worlds you make yourself with an AI builder.
 
-**Play: https://rishi-g.github.io/Robucraft/**
+**Play: https://rishi-g.github.io/Robucraft/** or **[download the Android app](https://rishi-g.github.io/Robucraft/apk/robucraft.apk)**
 
 ![Robucraft](assets/cover.jpg)
 
@@ -64,7 +64,7 @@ A Roblox-style game universe that runs in the browser. You crash-land in Robucra
 - **The Lamp and the Hush** (Bharat Yatra): eleven cities of India, one story. A copper lamp passes from keeper to keeper, from the age of legends to a rocket in 2026, while a silence called the Hush eats whatever nobody remembers. Directed scenes, battles with shadows, car and horse chases, escapes down the street, landmarks you win back wave by wave, and four villains (the Clerk, the Siren, the Echo and the Hush), each with moves and a reason of their own. Five postcards of real history in every city.
 - **Monsoon Nine**: a flying game. Tara's grandmother hid nine rescue suits in a lighthouse, each shaped after an animal of India. Twelve suits with their own guns and powers, six missions, falling people to catch, a duel, and a serpent made of swallowed rain.
 - **Cars**: hatchbacks, saloons, an SUV, a sports car, vans, buses and auto-rickshaws with curved bodywork, real wheel arches, glass cabins and seats (`src/core/cars.js`). Get into any of them in town or in the India worlds. They grip, drift, lean over the ground, dent the mood of anything they hit, and push parked cars aside (`src/core/drive.js`).
-- **Play with friends**: make a room, send the link, and up to eight players share the town, the history levels, the races and the building worlds. Tasks count for everyone, friends take real places on the grid, and blocks appear for everybody at once.
+- **Play with friends**: make a room, send the code, and up to eight players share the town, the history levels, the races and the building worlds. Tasks count for everyone, friends take real places on the grid, and blocks appear for everybody at once.
 - **Nitro League**: ten long races, about six minutes each, on karts, monster buggies, hover cars, jet skis, sleds, tigers, elephants, polar bears and raptors. Seven rivals, items to throw, ramps with trick boosts, hurdles, and a track that changes every lap: traffic, falling rocks, nightfall.
 - **Rudra and the Broken Sun**: three chapters of third-person combat with combos, a returning trident, dodge rolls, rage mode, checkpoints and three multi-phase bosses.
 - **Turbo Circuit**: two tracks, five rivals, drifting and boost pads.
@@ -79,11 +79,16 @@ Bits earned in any game unlock avatars.
 
 ## Playing together
 
-Open **Play with friends**, tap **Make a room** and send the link. There is no game server:
+Tap **Invite friends** at the top of the screen, then **Make a room**, and send the 12-character code. Typing or pasting it joins at once and takes you to your friend: beside them in the town, history levels, platform worlds and building worlds, or into the same game everywhere else. **Share** sends the code with a link. On Android the link opens the installed app, and offers the download if there is none.
+
+People you have shared a room with appear under **Invite friends**. An invitation pops up on their screen while they have Robucraft open. The strip at the top lists who is in the room.
+
+There is no game server:
 
 - Public MQTT relays (EMQX, HiveMQ, shiftr.io and Eclipse) introduce the players. Everything sent through them is encrypted with a key made from the room code.
 - After that, browsers talk directly over WebRTC. If a network blocks this, the encrypted relays carry a slower version of the game.
-- Players connected directly can see each other's IP address, as in any peer-to-peer game. Share room links only with people you know. There is no open text chat, only ready-made phrases and emotes.
+- Invitations travel the same way, encrypted, to a private address each player gives only to people they have shared a room with.
+- Players connected directly can see each other's IP address, as in any peer-to-peer game. Share room codes only with people you know. There is no open text chat, only ready-made phrases and emotes.
 - The Scrap King story, Rudra, the temple, the obby and the bike ride are still one-player. In the town, each player has their own quests and crates.
 
 `tools/nettest.html` checks whether two devices can reach each other.
@@ -125,7 +130,7 @@ npm test         # agent, structures and physics tests (Node 22.15+)
 
 ## Android app
 
-`android/` packs the whole game into a small full-screen app, so it opens without a connection (rooms still need one). `android/build.sh` builds and signs the APK; its first lines list the tools it needs. Android 7 or newer, with an up-to-date Android System WebView.
+`android/` packs the whole game into a small full-screen app, so it opens without a connection (rooms still need one). `android/build.sh` builds and signs the APK; its first lines list the tools it needs, and `android/release.sh 0.4` makes a numbered release. Every release is kept in [`apk/`](apk), with the newest also saved as `apk/robucraft.apk`. Installed apps read `apk/latest.json` and offer the update. Android 7 or newer, with an up-to-date Android System WebView.
 
 ## How it's made
 

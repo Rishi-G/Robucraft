@@ -18,9 +18,14 @@ class Relay {
     ws.onclose = e => { this.why = e.code; clearInterval(this.ping); this.up = false; if (!this.dead) setTimeout(() => this.open(), Math.min(20000, 1500 * 2 ** this.n++)); }; ws.onerror = () => { };
   }
   pkt(h, body) { const w = this.ws; if (w?.readyState !== 1) return; const L = []; let n = body.length; do { let b = n % 128; n = n / 128 | 0; if (n) b |= 128; L.push(b); } while (n); const o = new Uint8Array(1 + L.length + body.length); o[0] = h; o.set(L, 1); o.set(body, 1 + L.length); w.send(o); }
-  pub(data) { if (!this.up || this.ws.bufferedAmount > 200000) return; const t = str(this.topic), b = new Uint8Array(t.length + data.length); b.set(t); b.set(data, t.length); this.pkt(0x30, b); }
+  pub(data, topic = this.topic) { if (!this.up || this.ws.bufferedAmount > 200000) return; const t = str(topic), b = new Uint8Array(t.length + data.length); b.set(t); b.set(data, t.length); this.pkt(0x30, b); }
   close() { this.dead = true; clearInterval(this.ping); try { this.ws?.close(); } catch { } }
 }
+// A code becomes two things: a key that encrypts, and a topic name that gives nothing away about the code
+const sha = s => crypto.subtle.digest('SHA-256', enc.encode(s)), hex = b => [...new Uint8Array(b)].slice(0, 14).map(v => v.toString(16).padStart(2, '0')).join('');
+const lock = async (kind, code) => ({ key: await crypto.subtle.importKey('raw', await sha(`robucraft ${kind} ${code}`), 'AES-GCM', false, ['encrypt', 'decrypt']), topic: 'robucraft/2/' + hex(await sha(`robucraft ${kind} topic ${code}`)) });
+const seal = async (key, o) => { const iv = crypto.getRandomValues(new Uint8Array(12)), c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify(o)))), d = new Uint8Array(12 + c.length); d.set(iv); d.set(c, 12); return d; };
+const unseal = async (key, d) => { try { return JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.slice(0, 12) }, key, d.slice(12)))); } catch { return null; } };
 const str = s => { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
 
 export const net = {
@@ -29,16 +34,18 @@ export const net = {
   // Claude's preview blocks outside connections, so friends play on the public page
   get able() { return !!(globalThis.crypto?.subtle && globalThis.RTCPeerConnection && globalThis.WebSocket) && !(/claude/.test(location.hostname) || globalThis.claude); },
   code() { return `${rnd(4)}-${rnd(4)}-${rnd(4)}`; }, valid: c => /^[2-9A-Z]{4}-[2-9A-Z]{4}-[2-9A-Z]{4}$/.test(c),
+  // Finds a room code in whatever was pasted: the code alone, with or without dashes, a link, or the whole message
+  find(t) { const s = String(t).toUpperCase(), m = s.match(/(?<![2-9A-Z])[2-9A-Z]{4}-[2-9A-Z]{4}-[2-9A-Z]{4}(?![2-9A-Z])/); if (m) return m[0]; const q = s.replace(/[\s-]/g, ''); return /^[2-9A-Z]{12}$/.test(q) ? q.replace(/(.{4})(.{4})/, '$1-$2-') : null; },
   get link() { return (this.able ? location.origin + location.pathname : 'https://rishi-g.github.io/Robucraft/') + '#room=' + this.room; },
   on(k, f) { (this.subs[k] ||= []).push(f); }, emit(k, ...a) { for (const f of this.subs[k] || []) try { f(...a); } catch (e) { console.error(e); } },
   list() { return [...this.peers.values()].filter(p => p.ready); }, here(place = this.place) { return this.list().filter(p => p.place === place); },
   async join(code) {
-    if (this.room === code) return; this.leave(); this.room = code; this.status = 'joining'; this.seen = new Set(); const raw = await crypto.subtle.digest('SHA-256', enc.encode('robucraft room ' + code)), tp = await crypto.subtle.digest('SHA-256', enc.encode('robucraft topic ' + code)); this.key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']); if (this.room !== code) return;
+    if (this.room === code) return; this.leave(); this.room = code; this.status = 'joining'; this.since = Date.now(); this.seen = new Set(); const raw = await crypto.subtle.digest('SHA-256', enc.encode('robucraft room ' + code)), tp = await crypto.subtle.digest('SHA-256', enc.encode('robucraft topic ' + code)); this.key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']); if (this.room !== code) return;
     const topic = 'robucraft/2/' + [...new Uint8Array(tp)].slice(0, 14).map(b => b.toString(16).padStart(2, '0')).join(''); this.relays = (test ? [test] : RELAYS).map(u => new Relay(u, topic, d => this.raw(d), () => { if (this.status !== 'on') { this.status = 'on'; this.emit('status'); } this.hello(1); }));
     this.lb = Date.now(); this.beat = setInterval(() => { this.hello(); const t = Date.now(), late = t - this.lb > 9000; this.lb = t; if (late) { for (const p of this.peers.values()) p.last = t; return; } for (const p of this.peers.values()) if (t - p.last > 20000) this.drop(p); }, 4000); setTimeout(() => { if (this.room === code && this.status === 'joining') { this.status = 'blocked'; this.emit('status'); } }, 12000); this.emit('status');
   },
   leave() { if (!this.room) return; this.cast({ t: 'bye' }); const r = this.relays; setTimeout(() => r?.forEach(q => q.close()), 300); clearInterval(this.beat); for (const p of [...this.peers.values()]) this.drop(p, 1); this.room = null; this.status = 'off'; this.emit('status'); },
-  me(ask) { return { t: 'hi', n: this.name, k: pack(), p: this.place, a: ask ? 1 : 0 }; },
+  me(ask) { return { t: 'hi', n: this.name, k: pack(), p: this.place, a: ask ? 1 : 0, j: this.since, q: save.fid ||= this.code() }; },
   hello(ask) { if (this.room) this.cast(this.me(ask)); },
   setPlace(p) { if (p === this.place) return; this.place = p; if (this.room) { this.send({ t: 'at', p }); this.hello(); } },
   // ---------- encrypted relay ----------
@@ -50,9 +57,16 @@ export const net = {
     if (o.t === 'hi') { this.meet(p, o); if (o.a) this.hello(); if (!p.pc && this.id < o.f && (p.tries = (p.tries || 0) + 1) < 4) this.call(p); if (!p.wait) p.wait = setTimeout(() => { if (this.peers.get(p.id) === p && !p.open) { p.relay = true; this.ready(p); } }, 9000); }
     else if (o.t === 'offer' || o.t === 'answer') this.sdp(p, o); else if (o.t === 'r' && o.m) this.recv(p, o.m);
   },
-  meet(p, o) { p.name = clean(o.n) || 'Player'; if (typeof o.k === 'string') p.look = o.k[0] === '{' ? o.k.slice(0, 480) : o.k.slice(0, 12); if (typeof o.p === 'string') p.place = o.p.slice(0, 60); this.emit('peer', p); },
+  meet(p, o) { p.name = clean(o.n) || 'Player'; if (typeof o.k === 'string') p.look = o.k[0] === '{' ? o.k.slice(0, 480) : o.k.slice(0, 12); if (typeof o.p === 'string') p.place = o.p.slice(0, 60); if (typeof o.j === 'number') p.since = o.j; if (typeof o.q === 'string' && this.valid(o.q)) p.fid = o.q; this.emit('peer', p); },
   ready(p) { if (p.ready) return; p.ready = true; this.emit('join', p); this.emit('peer', p); },
   drop(p, quiet) { this.peers.delete(p.id); clearTimeout(p.wait); try { p.pc?.close(); } catch { } if (p.ready && !quiet) this.emit('left', p); this.emit('gone', p); },
+  // ---------- inbox: invitations from people you have already played with, while the game is open ----------
+  knows: f => (save.friends || []).find(q => q.f === f),
+  async inbox() {
+    if (this.box || !this.able) return; this.box = []; const me = save.fid ||= this.code(), { key, topic } = await lock('inbox', me), seen = new Set(); persist();
+    this.box = (test ? [test] : RELAYS).map(u => new Relay(u, topic, async d => { if (d.length < 30 || d.length > 4000) return; const o = await unseal(key, d), q = o && this.knows(o.f); if (!q || seen.has(o.i) || !(Math.abs(Date.now() - o.ts) < 6e5)) return; seen.add(o.i); if (seen.size > 400) seen.clear(); q.n = clean(o.n) || q.n; q.up = Date.now(); if (o.t === 'ping') this.tell(q.f, { t: 'pong' }); this.emit('in:' + o.t, q, o); }, () => this.emit('box')));
+  },
+  async tell(f, o) { const { key, topic } = await lock('inbox', f), d = await seal(key, { ...o, f: save.fid, n: this.name, i: rnd(8), ts: Date.now() }); for (const r of this.box || []) r.pub(d, topic); },
   // ---------- WebRTC ----------
   rtc(p) { try { p.pc?.close(); } catch { } const c = p.pc = new RTCPeerConnection({ iceServers: test ? [] : ICE }); c.onconnectionstatechange = () => { if (p.pc !== c) return; if (c.connectionState === 'failed' || c.connectionState === 'closed') { p.open = false; p.relay = true; p.pc = null; this.ready(p); } }; return c; },
   wire(p, ch) { ch.binaryType = 'arraybuffer'; p[ch.label] = ch; ch.onopen = () => { if (p.r?.readyState === 'open' && p.u?.readyState === 'open') { p.open = true; p.relay = false; p.r.send(JSON.stringify(this.me())); this.ready(p); } }; ch.onmessage = e => { p.last = Date.now(); if (typeof e.data !== 'string' || e.data.length > 70000) return; try { this.recv(p, JSON.parse(e.data)); } catch { } }; ch.onclose = () => { if (p[ch.label] !== ch) return; p.open = false; p.relay = true; p.r = p.u = null; try { p.pc?.close(); } catch { } p.pc = null; }; },
