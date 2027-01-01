@@ -102,7 +102,7 @@ Every answer from a model is checked and size-limited before it can touch the wo
 | | Touch | Keyboard and mouse |
 | --- | --- | --- |
 | Move / look | Left thumb / drag on the right | WASD / mouse |
-| Jump, hover | Tap, then hold in the air | Space, then hold in the air |
+| Jump, double jump | Tap, then tap again in the air | Space, then Space again in the air |
 | Spin | Button | J or click |
 | Emote wheel | Button | Q, then 1 to 8 |
 | Use, talk, ride, pick up | Button | E |
