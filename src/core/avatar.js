@@ -155,6 +155,7 @@ export class Avatar {
       if (A.name === 'slam' || A.name === 'wind') { eL = eR = -.3; }
       if (k >= 1 && A.name !== 'die') this.act = null;
     }
+    if (s.care && !A && !s.ride && !s.climb && !s.fly && !s.sit) { const e = { eL, eR, kL, kR }; s.care.pose(this, e, s); ({ eL, eR, kL, kR } = e); }
     armL2.rotation.x = eL; armR2.rotation.x = eR; legL2.rotation.x = kL; legR2.rotation.x = kR;
     { // ease every joint from one pose to the next so states never snap
       const J = this.J ||= [armL, armR, legL, legR, armL2, armR2, legL2, legR2, head, torso].map(o => ({ o, x: 0, y: 0, z: 0 })), q = dt > 0 ? 1 - Math.exp(-(this.act ? 34 : 26) * dt) : 1, spin = this.act && /roll|flip|tumble|spin|whirl/.test(this.act.name); for (const j of J) { const R = j.o.rotation; R.x = j.x += (R.x - j.x) * q; R.y = j.y += (R.y - j.y) * q; R.z = j.z += (R.z - j.z) * q; }

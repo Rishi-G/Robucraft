@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Avatar, prop, boxes, mat, blob } from '../core/avatar.js';
 import { angle } from '../core/player.js';
 import { G, makeScene, fx, shake, go, register } from '../core/engine.js';
+import { wake } from '../core/spray.js';
 import { input, layout } from '../core/input.js';
 import { ui, h } from '../core/ui.js';
 import { sfx, music, engine } from '../core/audio.js';
@@ -62,7 +63,7 @@ class Race {
       c.boost -= dt; for (const q of this.pads) if (Math.abs(((q.i - c.i + N + N / 2) % N) - N / 2) < 4 && Math.abs(q.lat - c.lat) < 2.3 && c.boost < .8) { c.boost = 1.1; if (c.me) { sfx('boost'); shake(.2); } }
       c.x += Math.sin(c.yaw) * c.v * dt; c.z += Math.cos(c.yaw) * c.v * dt; const lim = HW + 4.6, r = this.P[c.i], l = (c.x - r.x) * r.nx + (c.z - r.z) * r.nz; if (Math.abs(l) > lim) { const k = l - Math.sign(l) * lim; c.x -= r.nx * k; c.z -= r.nz * k; c.v *= 1 - 2 * dt; c.yaw = angle(c.yaw, Math.atan2(r.tx, r.tz), 1 - Math.exp(-4 * dt)); }
       for (const o of this.cars) if (o !== c) { const dx = c.x - o.x, dz = c.z - o.z, d = Math.hypot(dx, dz); if (d < 2 && d > .01) { const k = (2 - d) / d * .5; c.x += dx * k; c.z += dz * k; o.x -= dx * k; o.z -= dz * k; if (c.me && !(this.bump > 0)) { sfx('crash'); shake(.25); this.bump = .6; } } }
-      c.m.position.set(c.x, c.y, c.z); const q = this.P[(c.i + 4) % N]; c.m.rotation.set(-Math.atan2(q.y - this.P[c.i].y, 4 * this.len / N), c.yaw + (c.slip || 0), 0, 'YXZ'); c.m.rotation.z = -steer * .06; c.m.wheels.forEach((w, i) => { w.rotation.set(0, 0, 0); if (i < 2) w.rotation.y = steer * .35; }); c.a.update(dt, { ride: 1 }); if (c.boost > 0) fx.burst(c.x - Math.sin(c.yaw) * 1.6, c.y + .5, c.z - Math.cos(c.yaw) * 1.6, 0xff9a2e, 1, { v: 1, up: 1, s: .3, l: .3, g: 0 });
+      if (c.me || Math.hypot(c.x - this.me.x, c.z - this.me.z) < 50) wake(c, c.x, c.y, c.z, c.yaw + (c.slip || 0), c.v, (c.slip || 0) * 9, c.me ? dt : dt * .3, { hw: .95, hl: 1.5, cold: !!this.track, marks: c.me }); c.m.position.set(c.x, c.y, c.z); const q = this.P[(c.i + 4) % N]; c.m.rotation.set(-Math.atan2(q.y - this.P[c.i].y, 4 * this.len / N), c.yaw + (c.slip || 0), 0, 'YXZ'); c.m.rotation.z = -steer * .06; c.m.wheels.forEach((w, i) => { w.rotation.set(0, 0, 0); if (i < 2) w.rotation.y = steer * .35; }); c.a.update(dt, { ride: 1 }); if (c.boost > 0) fx.burst(c.x - Math.sin(c.yaw) * 1.6, c.y + .5, c.z - Math.cos(c.yaw) * 1.6, 0xff9a2e, 1, { v: 1, up: 1, s: .3, l: .3, g: 0 });
     }
     this.bump -= dt; const me = this.me, rank = 1 + this.cars.filter(c => c !== me && (c.fin ? !me.fin || c.fin < me.fin : c.prog > me.prog)).length; for (const c of this.cars) if (!c.fin && c.prog >= N * LAPS) c.fin = this.time + (c.me ? 0 : .001); const lap = Math.min(LAPS, Math.floor(me.prog / N) + 1); if (lap > this.lap && lap > 1) { sfx('win'); this.turbo++; ui.banner(lap === LAPS ? 'Final lap' : `Lap ${lap}`, '+1 turbo'); } this.lap = lap;
     if (!this.done) { this.pos = rank; ui.hud({ left: `Lap ${Math.max(1, lap)}/${LAPS}\nTurbos: ${this.turbo}`, center: `${rank}${['st', 'nd', 'rd'][rank - 1] || 'th'}`, right: `${Math.round(me.v * 6)} km/h\n${this.time.toFixed(1)}s` }); engine(me.v); if (me.fin) this.finish(); }

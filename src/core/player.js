@@ -6,6 +6,7 @@ import { G, fx } from './engine.js';
 import { sfx } from './audio.js';
 import { smoke } from './debris.js';
 import { Jets } from './jet.js';
+import { Care } from './comfort.js';
 const FT = [new THREE.Vector3(), new THREE.Vector3()];
 const smokeAt = p => smoke(p.x, p.y + .15, p.z, 0xe8dcc8, 6, { s: 1, v: 2 });
 const V = new THREE.Vector3(), T = new THREE.Vector3(), D = new THREE.Vector3();
@@ -21,7 +22,7 @@ export class Player {
     let mx = input.move.x, my = input.move.y; if (!this.canMove) mx = my = 0;
     // With no camera input for a moment, the camera eases round behind the player. Handy with one thumb.
     if (input.touch && !this.rail && input.lookIdle > .7 && !this.first) this.yaw -= mx * dt * 1.5;
-    const s = Math.sin(this.yaw), c = Math.cos(this.yaw), dx = mx * c - my * s, dz = -mx * s - my * c, m = Math.hypot(dx, dz); this.want = { x: dx, z: dz }; const sp = this.speed * (this.runUp ? 1 + this.rush * .3 : 1) * this.slow * (this.fly ? 1.7 : 1), spd = Math.hypot(b.vel.x, b.vel.z), rev = m > .3 && spd > 5 && (dx * b.vel.x + dz * b.vel.z) / m / spd < -.35, k = 1 - Math.exp(-(b.grounded || this.fly ? (m > .1 ? 24 : 17) * this.slip : m > .1 ? 8 : 6) * dt);
+    const s = Math.sin(this.yaw), c = Math.cos(this.yaw), dx = mx * c - my * s, dz = -mx * s - my * c, m = Math.hypot(dx, dz); this.want = { x: dx, z: dz }; const care = this.care ||= new Care(this); care.update(dt, m); const sp = this.speed * care.speed * (this.runUp ? 1 + this.rush * .3 : 1) * this.slow * (this.fly ? 1.7 : 1), spd = Math.hypot(b.vel.x, b.vel.z), rev = m > .3 && spd > 5 && !care.gear && (dx * b.vel.x + dz * b.vel.z) / m / spd < -.35, k = 1 - Math.exp(-(b.grounded || this.fly ? (m > .1 ? 24 : 17) * this.slip * care.slip : m > .1 ? 8 : 6) * dt);
     // Holding a direction builds up to a full run; a sharp turn skids
     this.rush = m > .8 && !rev && !this.carry ? Math.min(1, (this.rush || 0) + dt * 1.5) : m > .4 ? Math.max(0, (this.rush || 0) - dt * 2) : 0; if (rev && b.grounded && !(this.skid > 0)) { this.skid = .2; sfx('skid'); fx.burst(b.pos.x, b.pos.y + .1, b.pos.z, 0xf0e4d0, 8, { v: 2.6, up: 1.6, s: .16, l: .4 }); } this.skid = (this.skid || 0) - dt;
     if (this.dash > 0) { this.dash -= dt; b.vel.x = this.dashV.x; b.vel.z = this.dashV.z; } else { b.vel.x += (dx * sp - b.vel.x) * k; b.vel.z += (dz * sp - b.vel.z) * k; }
@@ -44,7 +45,7 @@ export class Player {
     const fall = b.vel.y; b.vel.y = Math.max(b.vel.y, -34); if (!this.mant) b.move(w, dt); if (b.grounded && !b.was && fall < -3) this.av.land(Math.min(1, -fall / 22)); if (b.grounded && !b.was && fall < -9) { sfx('land'); this.av.squash(.78); if (fall < -19 && spd > 5 && !this.av.act && !this.board) { this.av.play('roll', .42); smokeAt(b.pos); } fx.burst(b.pos.x, b.pos.y + .1, b.pos.z, 0xffffff, 6, { v: 2.5, up: 1.2, s: .1, l: .35 }); }
     if (b.grounded && !b.on) this.safe.copy(b.pos); if (this.fly && b.grounded && input.down('down')) this.fly = false;
     const g = this.av.group; g.position.set(b.pos.x, b.pos.y + b.lift, b.pos.z); g.rotation.y = this.face; g.visible = !this.first;
-    this.av.update(dt, { speed: Math.hypot(b.vel.x, b.vel.z), air: !b.grounded && !this.climbing && !this.fly && Math.abs(b.vel.y) > 1.5, climb: this.climbing, carry: this.carry || (this.pushing -= dt) > 0, grind: this.board && b.grounded, tilt: this.boardTilt || 0, fly: this.fly, hover: this.hov, look: this.look, vy: b.vel.y, skid: this.skid > 0, rush: this.rush, ground: b.grounded && !this.board });
+    this.av.update(dt, { speed: Math.hypot(b.vel.x, b.vel.z), air: !b.grounded && !this.climbing && !this.fly && Math.abs(b.vel.y) > 1.5, climb: this.climbing, carry: this.carry || (this.pushing -= dt) > 0, grind: this.board && b.grounded, tilt: this.boardTilt || 0, fly: this.fly, hover: this.hov, look: this.look, vy: b.vel.y, skid: this.skid > 0, rush: this.rush, ground: b.grounded && !this.board && !care.gear, care }); care.after(dt);
     if (this.hoverMax) { if (!this.jets) { this.jets = new Jets(); this.scene.add(this.jets.g); } const C = Math.cos(this.face) * .17, S_ = Math.sin(this.face) * .17, y = b.pos.y + b.lift + .12; FT[0].set(b.pos.x - C, y, b.pos.z + S_); FT[1].set(b.pos.x + C, y, b.pos.z - S_); this.jets.update(dt, FT, this.hov > 0 ? 1 : 0, 1.25); }
     this.av.shadow.visible = b.grounded; this.camera(dt);
   }

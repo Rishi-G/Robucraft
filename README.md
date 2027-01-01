@@ -19,6 +19,7 @@ A Roblox-style game universe that runs in the browser. You crash-land in Robucra
 | ![Kingfisher suit](assets/thumb/n0.jpg) | ![The serpent](assets/thumb/g/n5.jpg) |
 | **Cars you can get into and crash** | **The Lamp and the Hush: face the Siren** |
 | ![Cars](assets/shot-cars.jpg) | ![Villain fight](assets/shot-siren.jpg) |
+| ![Weather, skis and snow spray](assets/shot-weather.jpg) | |
 
 | Paatal: dig all the way down | Ten worlds, ten bosses |
 | --- | --- |
@@ -50,6 +51,9 @@ A Roblox-style game universe that runs in the browser. You crash-land in Robucra
 ## What's inside
 
 - **Weather and time of day**: a small simulation (`src/core/weather.js`) of clouds, temperature, wind, rain and fog. Rain fills puddles that mirror the street, below freezing it turns to snow that settles on every surface, hot wind lifts dust, storms bring lightning, and the sun rises and sets. Eight presets, or mix your own with sliders.
+- **Ground that weathers**: every ground texture has colour, normal, roughness and displacement maps (`tools/bake_textures.py`). Stones stand up through parallax displacement. Rain darkens hard ground and fills the joints and hollows first, and only standing water mirrors. Below freezing, puddles and the sea turn to cracked ice, and bare soil splits into permafrost plates.
+- **Live HDR sky**: the sky is drawn with lit clouds, a sun and a moon that follow their own paths, then caught in high dynamic range to light and mirror the whole world. Water uses a true planar mirror.
+- **The player feels it** (`src/core/comfort.js`): sweat, brow wiping and a water bottle in the heat, an umbrella when standing in rain, a beanie, mittens and breath in the cold, skis on deep snow and skates on a frozen sea. Cars throw up snow or spray and leave tracks (`src/core/spray.js`).
 - **Portals**: each gate is cut from its own stone. Inside is a funnel of scattered, bump-mapped texture lit by its own core, with a shaft of light, drifting dust and a glow on the ground (`src/core/portal.js`). Neon signs mark the gates and the roads.
 - **Menu**: Home, Moments, Charts, Chat, Me and More, plus a page for every game. All numbers are counted on your own device. Take photos in any world, ask Bit for a game or for rain (Hindi works too), and dress up in a live 3D dressing room.
 - **Paatal**: ten platform worlds where the ground itself breaks. Punch tunnels, slam straight down, climb any wall, tear out boulders, ride a drill, outrun rising lava, and drop through five or six layers to a boss. The terrain is a density field meshed live with surface nets (`src/core/dig.js`), so every hole is smooth and stays where you dug it.

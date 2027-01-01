@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { surface } from './toy.js';
 export class Terrain {
-  constructor(size, H, paint) { this.size = size; this.height = H; this.paint = paint; this.boxes = []; this.solids = []; this.group = new THREE.Group(); this.sx = 1; this.mat = surface({}, 'terrain'); }
+  constructor(size, H, paint, road) { this.size = size; this.height = H; this.paint = paint; this.boxes = []; this.solids = []; this.group = new THREE.Group(); this.sx = 1; this.mat = surface({}, 'terrain', road); }
   solid() { return false; } get() { return 0; } at() { return 0; } flush() { } dispose() { this.group.traverse(o => o.geometry?.dispose()); }
   // Cars, people and anything else that turns or moves: oriented boxes {x, z, yaw, hw, hl, y0, y1, vx, vz, off}
   resolve(b, dt) {

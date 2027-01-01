@@ -13,6 +13,7 @@ import { surface, tagTex, TX } from '../core/toy.js';
 import { K } from './kit.js';
 import { foliage, water, grassField, litter } from '../core/nature.js';
 import { smoke, debris } from '../core/debris.js';
+import { wake } from '../core/spray.js';
 import { post } from '../core/post.js';
 import { mount, BEASTS } from './beasts.js';
 import { WORLDS } from './warp.js';
@@ -162,6 +163,7 @@ class League {
       const rad = T.veh === 'elephant' ? 3 : 2.3; for (const o of this.cars) if (o !== c && Math.abs(o.h - c.h) < 1.5) { const dx = c.x - o.x, dz = c.z - o.z, d = Math.hypot(dx, dz); if (d < rad && d > .01) { const k = (rad - d) / d * .5; c.x += dx * k; c.z += dz * k; o.x -= dx * k; o.z -= dz * k; if (c.boost > .3 && o.boost <= 0 && c.me) this.spin(o, c); if ((c.me || o.me) && !(this.bump > 0)) { sfx('crash'); shake(.25); this.bump = .6; } } }
       const g = c.m.g, q = this.P[(c.i + 4) % N], sp = c.stun > 0 ? (1.15 - c.stun) * 11 : 0; g.position.set(c.x, c.y + c.h, c.z); g.rotation.set(c.h > .05 ? 0 : -Math.atan2(q.y - this.P[c.i].y, 4 * this.unit), c.yaw + c.slip + (this.beast ? 0 : sp), 0, 'YXZ'); if (c.trick && c.trick < 1) g.rotation.y += c.trick * 6.283; const far = Math.hypot(c.x - me.x, c.z - me.z) > 230; g.visible = !far; if (far) continue;
       c.m.update(dt, { v: c.v, h: c.h, vh: c.vh, st: this.beast ? Math.max(0, c.stun) : 0, turn: Math.max(-1, Math.min(1, c.turn)), boost: c.boost }); c.a.update(dt, { ride: 1, lean: this.beast ? .15 + (c.boost > 0 || sprint ? .3 : 0) : .1 }); c.a.group.position.y = c.m.seat.y + (this.beast ? c.m.rideY * .25 : 0); if (this.beast && c.m.beat && c.me && c.v > 5) sfx('paw');
+      if (!this.beast && !T.water && !T.lava && c.h < .1 && (c.me || Math.hypot(c.x - me.x, c.z - me.z) < 50)) wake(c, c.x, c.y, c.z, c.yaw + c.slip, c.v, c.slip * 9, c.me ? dt : dt * .3, { hw: .95, hl: 1.5, cold: T.sky === 'frost', marks: c.me });
       if (c.boost > 0 || sprint) { if (this.beast) { if (Math.random() < dt * 16 && c.h < .1) smoke(c.x - Math.sin(c.yaw) * 1.4 + (Math.random() - .5), c.y + .15, c.z - Math.cos(c.yaw) * 1.4 + (Math.random() - .5), T.sky === 'frost' ? 0xffffff : 0xd8c4a0, 1, { s: .9, v: 1.4, a: .5 }); } else for (const s of [-.45, .45]) if (Math.random() < dt * 40) fx.burst(c.x - Math.sin(c.yaw) * 1.8 + Math.cos(c.yaw) * s, c.y + c.h + .6, c.z - Math.cos(c.yaw) * 1.8 - Math.sin(c.yaw) * s, c.boost > 1.5 ? 0x5df0ff : 0xff9a2e, 1, { v: .9, up: .5, s: .17, l: .28, g: 0 }); } if (T.water && c.v > 8 && c.h < .1 && Math.random() < dt * 16) smoke(c.x - Math.sin(c.yaw) * 1.5, .25, c.z - Math.cos(c.yaw) * 1.5, 0xffffff, 1, { s: .6, v: 1.6, up: 2, a: .4 }); else if (!T.water && c.v > 10 && !road && Math.random() < dt * 18) smoke(c.x, c.y + .2, c.z, T.gr, 1, { s: 1.1, v: 1.4, a: .5 });
       if (c.shield > 0 !== !!c.bub?.visible) { c.bub ||= (() => { const b = new THREE.Mesh(new THREE.IcosahedronGeometry(2.3, 2), new THREE.MeshBasicMaterial({ color: 0x9ff4ff, transparent: true, opacity: .26, depthWrite: false })); b.position.y = 1.3; g.add(b); return b; })(); c.bub.visible = c.shield > 0; }
     }

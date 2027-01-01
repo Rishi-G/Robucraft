@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { G, hooks, textures, initEngine, go, tick, render, setQuality, setSky, fx, shake } from './core/engine.js';
 import { post } from './core/post.js';
-import { weather, wx, setWeather, setTime, PRESETS, TIMES, describe } from './core/weather.js';
+import { weather, wx, setWeather, setTime, setHour, setSun, sunAz, PRESETS, TIMES, describe } from './core/weather.js';
 import { ui, h } from './core/ui.js';
 import { input } from './core/input.js';
 import { save, persist } from './core/save.js';
@@ -38,8 +38,9 @@ function open(id) {
 openGame.fn = open;
 import { ACTS, actOf } from './worlds/chapters.js'; import { PROLOGUE } from './worlds/prologue.js'; import './core/custom.js'; import { addPhoto } from './core/photos.js';
 const slider = (t, k, a, b, u, f = v => v) => { const o = h('b', { textContent: f(wx.want[k]) + u }), i = h('input', { type: 'range', min: a, max: b, step: (b - a) / 100, value: wx.want[k], oninput: () => { const v = { ...wx.want, [k]: +i.value }; o.textContent = f(+i.value) + u; setWeather('mine', v); i.closest('.wxb').querySelectorAll('.w').forEach(e => e.classList.remove('on')); } }); return h('label', { className: 'sl' }, h('span', {}, t, o), i); };
+const orbit = (t, a, b, v, f, set) => { const o = h('b', { textContent: f(v) }); return h('label', { className: 'sl' }, h('span', {}, t, o), h('input', { type: 'range', min: a, max: b, step: (b - a) / 240, value: v, oninput: e => { const x = +e.target.value; o.textContent = f(x); set(x); } })); };
 function weatherBox() {
-  const pct = v => Math.round(v * 100), box = h('div', { className: 'wxb' }), draw = () => box.replaceChildren(h('div', { className: 'cats' }, ...[['auto', { n: 'Auto' }], ...Object.entries(PRESETS)].map(([k, p]) => h('button', { className: 'chp w' + (save.wx.w === k ? ' on' : ''), textContent: p.n, onclick: () => { setWeather(k); sfx('click'); draw(); } }))), h('h3', { textContent: 'Time of day' }), h('div', { className: 'cats' }, ...Object.entries(TIMES).map(([k, n]) => h('button', { className: 'chp' + (save.wx.t === k ? ' on' : ''), textContent: n, onclick: () => { setTime(k); sfx('click'); draw(); } }))), h('h3', { textContent: 'Mix your own' }), h('div', { className: 'sls' }, slider('Temperature', 'temp', -15, 45, '°', Math.round), slider('Clouds', 'cloud', 0, 1, '%', pct), slider('Rain or snow', 'rain', 0, 1, '%', pct), slider('Wind', 'wind', 0, 1, ' km/h', v => Math.round(v * 70)), slider('Fog', 'fog', 0, 1, '%', pct)), small('Below 0° rain turns to snow. Above 36° strong wind lifts dust. Clouds bring the rain.')); draw(); return box;
+  const pct = v => Math.round(v * 100), box = h('div', { className: 'wxb' }), draw = () => box.replaceChildren(h('div', { className: 'cats' }, ...[['auto', { n: 'Auto' }], ...Object.entries(PRESETS)].map(([k, p]) => h('button', { className: 'chp w' + (save.wx.w === k ? ' on' : ''), textContent: p.n, onclick: () => { setWeather(k); sfx('click'); draw(); } }))), h('h3', { textContent: 'Time of day' }), h('div', { className: 'cats' }, ...Object.entries(TIMES).map(([k, n]) => h('button', { className: 'chp' + (save.wx.t === k ? ' on' : ''), textContent: n, onclick: () => { setTime(k); sfx('click'); draw(); } }))), h('h3', { textContent: 'Mix your own' }), h('div', { className: 'sls' }, slider('Temperature', 'temp', -15, 45, '°', Math.round), slider('Clouds', 'cloud', 0, 1, '%', pct), slider('Rain or snow', 'rain', 0, 1, '%', pct), slider('Wind', 'wind', 0, 1, ' km/h', v => Math.round(v * 70)), slider('Fog', 'fog', 0, 1, '%', pct), slider('Sunlight', 'sun', 0, 1.6, '%', pct)), h('h3', { textContent: 'Move the sun' }), h('div', { className: 'sls' }, orbit('Sun position', 0, 23.9, wx.hour, v => `${Math.floor(v)}:${String(Math.floor(v % 1 * 60)).padStart(2, '0')}`, setHour), orbit('Sun direction', -180, 180, sunAz(), v => Math.round(v) + '°', setSun)), small('Below 0° rain turns to snow, puddles freeze and the sea slowly turns to ice you can walk on. Above 36° strong wind lifts dust. Clouds bring the rain.')); draw(); return box;
 }
 function weatherPanel() { if (dash.isOpen()) dash.close(); const m = ui.panel('Weather', [weatherBox()], [], { wide: true }); m.classList.add('gradeui', 'wxp'); G.paused = true; G.live = true; const t = setInterval(() => { if (!m.isConnected) { clearInterval(t); G.live = false; } }, 120); }
 async function weatherLive() { if (G.mode?.name !== 'hub') { dash.close(); await go('hub', { title: 'Robucraft Town' }); } weatherPanel(); }
@@ -117,6 +118,6 @@ async function boot() {
 // Inside the Android app: is there a newer one on GitHub?
 async function update() { if (!globalThis.RCApp?.version) return; try { const r = await (await fetch('apk/latest.json', { cache: 'no-store' })).json(); if (r.code > RCApp.version()) ui.card(`Version ${r.version} is ready`, 'Your progress stays on this phone', [['Update', () => { location.href = APK; }, 'go'], ['Later', () => { }]]); } catch { } }
 // Small handle used by the automated tests
-globalThis.RC = { wx, setWeather, setTime, net, G, go, tick, render, ui, input, save, open, games, createPanel, photoMode, weatherPanel, dash };
+globalThis.RC = { wx, setWeather, setTime, setHour, setSun, net, G, go, tick, render, ui, input, save, open, games, createPanel, photoMode, weatherPanel, dash };
 hooks.leave = () => { photoMode.done?.(); G.live = false; dash.close(); };
 boot();
